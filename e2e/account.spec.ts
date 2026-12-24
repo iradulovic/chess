@@ -16,9 +16,11 @@ test('two usernames, a rated game with both ratings, and the same account on a n
   const [ana, ben] = await Promise.all([browser.newPage(), browser.newPage()])
   const problems = [watch(ana), watch(ben)]
   await ana.goto('/play')
+  await ana.getByText('Change clock, colour or rating').click()
   await ana.getByRole('link', { name: 'Pick one' }).click()
   const line = await claim(ana, `Ana ${tag}`)
   await ana.waitForURL('**/play')
+  await ana.getByText('Change clock, colour or rating').click()
   await ana.locator('label:has(input[name="Your colour"])', { hasText: 'White' }).click()
   await ana.getByRole('button', { name: 'Create invitation' }).click()
   await ben.goto(await ana.getByLabel('Invitation link').inputValue())

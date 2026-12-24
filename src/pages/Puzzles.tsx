@@ -21,6 +21,7 @@ export function Puzzles() {
   const [flow, setFlow] = useState(() => localStorage.getItem('puzzle-flow') !== 'off')
   const [finished, setFinished] = useState<string | null>(null)
   const seen = useRef<Set<string> | null>(null)
+  const [firstTime] = useState(!me.ratings.puzzle)
   const rating = useRef(me.ratings.puzzle?.rating ?? 800)
 
   const next = useCallback(async () => {
@@ -74,7 +75,7 @@ export function Puzzles() {
       </section>
       <section className="table-side">
         <h1>Puzzles</h1>
-        <p className="lede">Each move has one right answer, and most puzzles take two or three moves. A wrong first try counts, thinking does not.</p>
+        {firstTime && <p className="lede">Each move has one right answer, and most puzzles take two or three moves. A wrong first try counts, thinking does not.</p>}
         <dl className="figures"><div><dt>Puzzle rating</dt><dd>{Math.round(me.ratings.puzzle?.rating ?? 800)}</dd>{diff !== null && diff !== 0 && <small className={diff > 0 ? 'up' : 'down'}>{diff > 0 ? '+' : '−'}{Math.abs(Math.round(diff))}</small>}</div>
           <div><dt>This session</dt><dd>{run.filter(Boolean).length}/{run.length}</dd></div></dl>
         <label className="check"><input type="checkbox" checked={flow} onChange={(e) => { setFlow(e.target.checked); localStorage.setItem('puzzle-flow', e.target.checked ? 'on' : 'off') }} /> Go to the next puzzle after a correct answer</label>

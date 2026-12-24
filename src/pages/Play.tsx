@@ -42,7 +42,9 @@ export function Play() {
   const [style, setStyle] = useState(() => new URLSearchParams(location.search).get('style') ?? '')
   const [side, setSide] = useState<Side>('random')
   const [clock, setClock] = useState('0')
-  const [mode, setMode] = useState<'rated' | 'friendly'>('rated')
+  // The first game is for finding your feet.
+  const [mode, setMode] = useState<'rated' | 'friendly'>(me.played ? 'rated' : 'friendly')
+  const [tuning, setTuning] = useState(false)
 
   const [fClock, setFClock] = useState('s1')
   const [fSide, setFSide] = useState<Side>('random')
@@ -65,13 +67,31 @@ export function Play() {
       nav(`/g/${id}`)
     } catch (e) { setError((e as Error).message); setBusy(false) }
   }
+  const chosen = LEVELS[level - 1]!
+  const terms = [side !== 'random' && `you play ${side}`, clock !== '0' && CLOCKS[+clock]!.label].filter(Boolean).join(', ')
+  const go = <button className="btn btn-main" onClick={start}>Start game</button>
+  const slow = fClock[0] === 's'
   return (
     <div className="page">
       <h1>Play</h1>
-      {paused && <p className="banner">You have a game in progress. <Link href="/play/computer">Continue it</Link> before starting another, or it will be lost.</p>}
-      <div className="split">
-        <section>
-          <h2>Against the computer</h2>
+      {paused && <div className="banner"><p>You have a game in progress. Starting another one replaces it.</p><div className="actions"><Link className="btn" href="/play/computer">Continue your game</Link></div></div>}
+      {!!open.value?.length && (
+        <section className="group"><h2>Your open games</h2>
+          <ul className="rows">{open.value.map((g) => (
+                <li key={g.id}><Link href={`/g/${g.id}`}>
+                  <span>{g.status === 'waiting' ? 'Invitation not accepted yet' : g.white_id === me.user!.id ? g.black_name : g.white_name}</span>
+                  <span className="muted">{g.clock && clockLabel(JSON.parse(g.clock))}</span>
+                </Link></li>
+              ))}</ul>
+        </section>
+      )}
+      <div className="ways">
+        <section className="way">
+          <h2>Play the computer</h2>
+          <p><strong>{chosen.name}</strong> <span className="muted">{chosen.rating}{level === near.id && ', your level'}{style && `, after ${MENTORS.find((m) => m.id === style)?.name}`}{terms && `, ${terms}`}</span></p>
+          <p className="muted">{mode === 'rated' ? 'Counts for your rating.' : me.played ? 'Friendly, with hints and take-backs.' : 'A friendly first game, with hints and take-backs.'}</p>
+          {!tuning && go}
+          <details onToggle={(e) => setTuning(e.currentTarget.open)}><summary>Change level, clock or colour</summary>
           <fieldset className="ladder"><legend>Level</legend>
             {LEVELS.map((l) => (
               <label key={l.id}><input type="radio" name="level" checked={level === l.id} onChange={() => setLevel(l.id)} />
@@ -90,30 +110,27 @@ export function Play() {
           <Choice legend="You play" options={SIDES} value={side} set={setSide} />
           <Choice legend="Your clock" options={CLOCKS.map((c, i) => [String(i), c.label])} value={clock} set={setClock} />
           <Choice legend="Kind of game" options={[['rated', 'Rated'], ['friendly', 'Friendly: hints and take-backs']]} value={mode} set={setMode} />
-          <button className="btn btn-main" onClick={start}>Start game</button>
+          </details>
+          {tuning && <div className="way-go">{go}</div>}
         </section>
-        <section>
-          <h2>With a friend</h2>
+        <section className="way">
+          <h2>Play someone online</h2>
+          <p className="muted">Challenge anyone who is on the site right now.</p>
           <OnlineLink />
-          <p className="muted">Or get a link to send. Your friend plays right in the browser, no account needed.</p>
+        </section>
+        <section className="way">
+          <h2>Invite a friend</h2>
+          <p className="muted">Send a link. They play in the browser, no account needed. {slow ? SLOW[+fClock[1]!]!.label : CLOCKS[+fClock]!.label}.</p>
+          <button className="btn" disabled={busy} onClick={invite}>Create invitation</button>
+          {error && <p className="error" role="alert">{error}</p>}
+          <details><summary>Change clock, colour or rating</summary>
           <Choice legend="Live, both online now" options={CLOCKS.map((c, i) => [String(i), c.label])} value={fClock} set={setFClock} />
           <Choice legend="Slow, a move when you have time" options={SLOW.map((c, i) => [`s${i}`, c.label])} value={fClock} set={setFClock} />
           <Choice legend="Your colour" options={SIDES} value={fSide} set={setFSide} />
           {me.user!.guest
             ? <p className="muted">Games between friends count for rating when both of you have a username. <Link href="/account?back=/play">Pick one</Link></p>
             : <Choice legend="Rating" options={[['yes', 'Rated'], ['no', 'Just for fun']]} value={rated} set={setRated} />}
-          <button className="btn btn-main" disabled={busy} onClick={invite}>Create invitation</button>
-          {error && <p className="error" role="alert">{error}</p>}
-          {!!open.value?.length && (
-            <div className="group"><h3>Your open games</h3>
-              <ul className="rows">{open.value.map((g) => (
-                <li key={g.id}><Link href={`/g/${g.id}`}>
-                  <span>{g.status === 'waiting' ? 'Invitation not accepted yet' : g.white_id === me.user!.id ? g.black_name : g.white_name}</span>
-                  <span className="muted">{g.clock && clockLabel(JSON.parse(g.clock))}</span>
-                </Link></li>
-              ))}</ul>
-            </div>
-          )}
+          </details>
         </section>
       </div>
     </div>

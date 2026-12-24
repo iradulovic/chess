@@ -28,10 +28,26 @@ export function Home() {
     const p = puzzle.value!
     await api('/api/puzzles', 'POST', { id: p.id, rating: p.rating, ok, day: today() }).then(refresh, () => {})
   }
+  const settled = open.value !== null || open.error !== null
+  const yourTurn = open.value?.find((g) => g.status === 'playing' && g.turn_id === user.id)
+  const rated = Object.keys(me.ratings).length > 0
   const waiting = open.value?.filter((g) => g.status === 'playing') ?? []
   const finished = recent.value?.filter((g) => g.status === 'done').slice(0, 4) ?? []
   return (
-    <div className="table">
+    <div className="table today">
+      <section className="today-head">
+        <h1>{me.today ? `Good to see you${user.guest ? '' : `, ${user.name}`}` : finished.length ? `Your move${user.guest ? '' : `, ${user.name}`}` : 'Welcome back to chess'}</h1>
+        <p className="lede">
+          {yourTurn ? `${yourTurn.white_id === user.id ? yourTurn.black_name : yourTurn.white_name} is waiting for your move.`
+            : me.streak > 0 ? `${me.streak} ${me.streak === 1 ? 'day' : 'days'} in a row${me.today ? '' : '. Play something today to keep it going'}.` : 'One game or a few puzzles is enough for today.'}
+        </p>
+        {/* One suggestion, and it waits until we know which, so it never changes under a finger. */}
+        <div className="actions" style={settled ? undefined : { visibility: 'hidden' }}>
+          {yourTurn ? <Link className="btn btn-main" href={`/g/${yourTurn.id}`}>Make your move</Link>
+            : paused ? <Link className="btn btn-main" href="/play/computer">Continue your game</Link>
+            : <Link className="btn btn-main" href="/play">Play a game</Link>}
+        </div>
+      </section>
       <section className="table-board" aria-label="Puzzle of the day">
         {puzzle.error && <Notice retry={puzzle.reload}>{puzzle.error}</Notice>}
         {!puzzle.value && !puzzle.error && <div className="board board-empty" />}
@@ -49,26 +65,13 @@ export function Home() {
         )}
       </section>
       <section className="table-side">
-        <h1>{me.today ? `Good to see you, ${user.name}` : finished.length ? `Your move, ${user.name}` : 'Welcome back to chess'}</h1>
-        <p className="lede">
-          {me.streak > 0 ? `${me.streak} ${me.streak === 1 ? 'day' : 'days'} in a row${me.today ? '' : '. Play something today to keep it going'}.` : 'One game or a few puzzles is a full session. Ten minutes is enough.'}
-        </p>
-        <div className="actions">
-          {paused ? <Link className="btn btn-main" href="/play/computer">Continue your game</Link> : <Link className="btn btn-main" href="/play">Play a game</Link>}
-          <Link className="btn" href="/puzzles">Solve puzzles</Link>
-        </div>
-        <OnlineLink />
-
-        <dl className="figures">
+        {rated && <dl className="figures">
           {([['bot', 'Computer'], ['friend', 'Friends'], ['puzzle', 'Puzzles']] as const).map(([k, name]) => {
             const r = me.ratings[k]
             return <div key={k}><dt>{name}</dt><dd>{r ? Math.round(r.rating) : '—'}</dd>{r && r.rd > 110 && <small className="muted">still settling</small>}</div>
           })}
-        </dl>
-
-        {user.guest && (Object.keys(me.ratings).length > 0
-          ? <div className="banner"><p>Your progress is only in this browser. A username keeps it, with no email or password.</p><div className="actions"><Link className="btn" href="/account">Pick a username</Link></div></div>
-          : <p className="muted">Played here before? <Link href="/account?known=1">Sign in with your username</Link></p>)}
+        </dl>}
+        <OnlineLink />
 
         {waiting.length > 0 && (
           <div className="group">
@@ -84,12 +87,18 @@ export function Home() {
           </div>
         )}
 
-        {!mentor && <StyleTeaser />}
-        <div className="group">
-          <h2>{mentor ? `Learning from ${mentor.name}` : 'Pick a player to learn from'}</h2>
-          <p>{mentor ? mentor.habits[Math.floor(Date.now() / 86_400_000) % 3] : 'Choose a great player and the openings, puzzles and practice games follow their style.'}</p>
-          <Link href={mentor ? '/learn' : '/learn/style'}>{mentor ? 'Today’s practice' : 'See the ten players'}</Link>
-        </div>
+        {mentor && (
+          <div className="group">
+            <h2>Learning from {mentor.name}</h2>
+            <p>{mentor.habits[Math.floor(Date.now() / 86_400_000) % 3]}</p>
+            <Link href="/learn">Today’s practice</Link>
+          </div>
+        )}
+        {/* One request at a time: keep your progress first, a player to learn from after that. */}
+        {user.guest ? (rated || me.played
+          ? <div className="banner"><p>Your progress is only in this browser. A username keeps it, with no email or password.</p><div className="actions"><Link className="btn" href="/account">Pick a username</Link></div></div>
+          : <p className="muted">Played here before? <Link href="/account?known=1">Sign in with your username</Link></p>)
+          : !mentor && <StyleTeaser />}
 
         {recent.value === null && !recent.error ? <Loading /> : finished.length > 0 && (
           <div className="group">

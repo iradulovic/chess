@@ -136,7 +136,7 @@ export function BotGame() {
             <h1>{outcome(saved?.result ?? (ending(chess)?.result ?? (game.color === 'white' ? '0-1' : '1-0')), over, game.color)}</h1>
             {error ? <Notice retry={save}>{error} Your game is kept on this device until it is saved.</Notice>
               : !saved ? <p className="muted">Saving…</p>
-              : <p className="lede">{saved.rated ? `Your rating is now ${Math.round(me.ratings.bot?.rating ?? 800)} (${Math.round(saved.diff!) === 0 ? 'no change' : `${saved.diff! > 0 ? '+' : '−'}${Math.abs(Math.round(saved.diff!))}`}).` : 'A friendly game, so your rating stays the same.'}</p>}
+              : <p className="lede">{saved.rated ? `Your rating is now ${Math.round(me.ratings.bot?.rating ?? 800)} (${Math.round(saved.diff!) === 0 ? 'no change' : `${saved.diff! > 0 ? '+' : '−'}${Math.abs(Math.round(saved.diff!))}`}).` : game.casual ? 'A friendly game, so your rating stays the same.' : 'Given up in the first few moves, so your rating stays the same.'}</p>}
             <div className="actions">
               {saved && <Link className="btn btn-main" href={`/review/${game.id}`}>Review your mistakes</Link>}
               <button className="btn" disabled={!saved} onClick={() => { startBotGame({ ...game, color: other(game.color) }); setSaved(null); setView(null); setGame(savedBotGame()) }}>Play again, other colour</button>

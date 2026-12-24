@@ -58,6 +58,7 @@ describe('players', () => {
     expect((await p.call('/api/me', 'PATCH', { mentor: 'nobody' })).status).toBe(400)
     const me = (await p.call<Me>('/api/me')).json
     expect(me.user).toMatchObject({ name: 'Ana', guest: true, mentor: 'tal' })
+    expect(me.played).toBe(false)
     await p.call('/api/games/bot', 'POST', botGame())
     await p.call('/api/me', 'DELETE')
     expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM games WHERE black_id = ?').bind(p.id).first('n')).toBe(0)
@@ -92,6 +93,10 @@ describe('games against the computer', () => {
     expect((await p.call('/api/games/bot', 'POST', botGame({ moves: ['e2e4'], ended: 'checkmate' }))).status).toBe(400)
     expect((await p.call('/api/games/bot', 'POST', botGame({ moves: ['e2e5'] }))).status).toBe(400)
     expect((await p.call('/api/games/bot', 'POST', botGame({ casual: true }))).json).toMatchObject({ rated: false, diff: null })
+    const ten = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'e1g1', 'g8f6', 'd2d3', 'd7d6']
+    expect((await p.call<Me>('/api/me')).json.played).toBe(true)
+    expect((await p.call('/api/games/bot', 'POST', botGame({ moves: ten.slice(0, 9), ended: 'resign' }))).json).toMatchObject({ rated: false, diff: null })
+    expect((await p.call('/api/games/bot', 'POST', botGame({ moves: ten, ended: 'resign' }))).json).toMatchObject({ rated: true })
     expect(judge(['e2e4', 'e7e5'], 'white', 'resign')).toEqual({ result: '0-1', reason: 'resign' })
   })
   it('keeps reviews private to the players of the game', async () => {

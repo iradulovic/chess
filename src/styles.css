@@ -69,6 +69,9 @@ main { min-width: 0; }
 /* --- the table: a board with its side panel */
 .table { --side: 372px; --board: min(100dvh - 148px, 100vw - 92px - var(--side) - 96px, 860px); display: grid; grid-template-columns: var(--board) minmax(0, var(--side)); justify-content: center; gap: 36px; padding: 24px 28px 40px; align-items: start; }
 .table-board { display: grid; gap: 8px; min-width: 0; }
+.today { grid-template-rows: auto 1fr; row-gap: 18px; }
+.today > .table-board { grid-column: 1; grid-row: 1 / span 2; }
+.today-head { grid-column: 2; grid-row: 1; display: grid; gap: 14px; align-content: start; justify-items: start; padding-top: 6px; }
 .table-side { display: grid; gap: 18px; align-content: start; justify-items: start; padding-top: 6px; }
 .table-side > ul, .table-side > .group, .table-side > .result, .table-side > .moves, .table-side > .steps, .table-side > .graph, .table-side > .notice, .table-side > .banner { width: 100%; }
 .table-side .group > .rows { width: 100%; }
@@ -193,6 +196,14 @@ legend { font-weight: 600; padding: 0; margin-bottom: 7px; }
 .choice input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--bg); font-weight: 600; }
 label:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 9px; }
 
+.ways { width: 100%; display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 20px; align-items: start; }
+.way { display: grid; gap: 12px; justify-items: start; min-width: 0; padding: 20px; border-radius: 14px; background: var(--panel); }
+.way details { width: 100%; }
+.way details[open] { display: grid; gap: 18px; }
+.way details[open] > summary { margin-bottom: 14px; }
+.way details fieldset, .way details .field { margin-bottom: 16px; }
+.way summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+.way-go { position: sticky; bottom: 0; width: 100%; padding: 10px 0; background: var(--panel); }
 .ladder { width: 100%; }
 .ladder label { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; column-gap: 14px; align-items: center; padding: 7px 12px 7px 10px; border-radius: 9px; min-height: 54px; }
 .ladder label:hover { background: var(--panel); }
@@ -328,7 +339,10 @@ th, td { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
 
 @media (max-width: 1000px) {
   .table { --board: min(100vw - 92px - 56px, 100dvh - 170px); grid-template-columns: minmax(0, var(--board)); gap: 20px; }
-  .split, .mentor-now, .look { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .split, .mentor-now, .look, .ways { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .ways { gap: 14px; }
+  .today { grid-template-rows: none; }
+  .today > .table-board, .today-head { grid-column: 1; grid-row: auto; }
 }
 @media (max-width: 700px) {
   html { scroll-padding-bottom: 90px; }
@@ -344,6 +358,10 @@ th, td { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
   .page { padding: 22px 16px 36px; }
   .table { --board: calc(100vw - 16px); padding: 8px 8px 28px; gap: 14px; }
   .table-side { padding: 0 8px; }
+  .today-head { padding: 8px 8px 0; gap: 8px; }
+  .today-head .lede { font-size: 1rem; }
+  .way { padding: 16px; }
+  .way-go { bottom: calc(66px + env(safe-area-inset-bottom)); }
   .moves { height: 150px; }
   .rows a { flex-wrap: wrap; gap: 2px 14px; }
   .classics { grid-template-columns: minmax(0, 1fr); }

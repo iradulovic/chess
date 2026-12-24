@@ -5,6 +5,8 @@ import { board, fen, move, watch } from './helpers'
 test('a whole rated game against the computer, saved and reviewed', async ({ page }) => {
   const problems = watch(page)
   await page.goto('/play')
+  await page.getByText('Change level, clock or colour').click()
+  await page.getByRole('radio', { name: 'Rated' }).first().check({ force: true })
   await page.getByRole('radio', { name: /Master/ }).check({ force: true })
   await page.getByRole('radio', { name: 'White' }).first().check({ force: true })
   await page.getByLabel('Plays in the style of').selectOption('tal')
@@ -36,6 +38,7 @@ test('a whole rated game against the computer, saved and reviewed', async ({ pag
 
 test('a game survives a reload, and friendly games allow hints and take-backs', async ({ page }) => {
   await page.goto('/play')
+  await page.getByText('Change level, clock or colour').click()
   await page.getByRole('radio', { name: 'White' }).first().check({ force: true })
   await page.getByRole('radio', { name: /Friendly/ }).check({ force: true })
   await page.getByRole('button', { name: 'Start game' }).click()
@@ -56,6 +59,7 @@ test('two friends play by link to checkmate', async ({ browser }) => {
   const [w, k] = [await a.newPage(), await b.newPage()]
   const problems = [watch(w), watch(k)]
   await w.goto('/play')
+  await w.getByText('Change clock, colour or rating').click()
   await w.getByRole('radio', { name: 'White' }).last().check({ force: true })
   await w.getByRole('button', { name: 'Create invitation' }).click()
   const url = await w.getByLabel('Invitation link').inputValue()

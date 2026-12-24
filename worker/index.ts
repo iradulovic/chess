@@ -4,7 +4,7 @@ import { LEVELS } from '../shared/levels'
 import { rate } from '../shared/glicko'
 import type { Clock, Color, GameRow, Me, RatingKind, Reason, Result, Seat } from '../shared/types'
 import { claim, cleanName, endSession, loginOf, readUser, renewLine, signIn, startSession, type User } from './auth'
-import { getRating, markDay, RATED_MIN_PLIES, saveRating, scoreFor } from './db'
+import { getRating, GIVEN_UP_PLIES, markDay, saveRating, scoreFor } from './db'
 
 import type { Visitor } from './lobby'
 
@@ -61,13 +61,15 @@ export function streakFrom(days: string[], today: string): { streak: number; tod
 }
 
 async function me(db: D1Database, user: User | null, today: string): Promise<Me> {
-  if (!user) return { user: null, ratings: {}, streak: 0, today: false }
-  const [ratings, days] = await db.batch<{ kind: RatingKind; rating: number; rd: number; day: string }>([
+  if (!user) return { user: null, played: false, ratings: {}, streak: 0, today: false }
+  const [ratings, days, played] = await db.batch<{ kind: RatingKind; rating: number; rd: number; day: string }>([
     db.prepare('SELECT kind, rating, rd FROM ratings WHERE user_id = ?').bind(user.id),
     db.prepare('SELECT day FROM days WHERE user_id = ? ORDER BY day DESC LIMIT 400').bind(user.id),
+    db.prepare(`SELECT 1 FROM games WHERE (white_id = ?1 OR black_id = ?1) AND kind = 'bot' LIMIT 1`).bind(user.id),
   ])
   return {
     user: { id: user.id, name: user.name, guest: !user.login, mentor: user.mentor, hidden: Boolean(user.hidden) },
+    played: played!.results.length > 0,
     ratings: Object.fromEntries(ratings!.results.map((r) => [r.kind, { rating: r.rating, rd: r.rd }])),
     ...streakFrom(days!.results.map((d) => d.day), today),
   }
@@ -82,7 +84,7 @@ app.post('/api/session', async (c) => {
   const name = `Guest ${1000 + (crypto.getRandomValues(new Uint16Array(1))[0]! % 9000)}`
   await c.env.DB.prepare('INSERT INTO users (id, name, created_at) VALUES (?, ?, ?)').bind(id, name, Date.now()).run()
   await startSession(c, id)
-  return c.json({ user: { id, name, guest: true, mentor: null, hidden: false }, ratings: {}, streak: 0, today: false } satisfies Me)
+  return c.json({ user: { id, name, guest: true, mentor: null, hidden: false }, played: false, ratings: {}, streak: 0, today: false } satisfies Me)
 })
 function username(input: unknown): string {
   const name = cleanName(String(input ?? ''))
@@ -178,7 +180,7 @@ app.post('/api/games/bot', async (c) => {
   if (existing) return c.json({ result: existing.result, reason: existing.reason, rated: Boolean(existing.rated), diff: existing.white_diff ?? existing.black_diff })
   const { result, reason } = judge(b.moves, b.color, b.ended!)
   const mentor = b.mentor && MENTORS.has(b.mentor) ? b.mentor : null
-  const rated = !b.casual && b.moves.length >= RATED_MIN_PLIES
+  const rated = !b.casual && (b.moves.length >= GIVEN_UP_PLIES || (reason !== 'resign' && reason !== 'time'))
   const now = Date.now()
   const batch: D1PreparedStatement[] = []
   let diff: number | null = null

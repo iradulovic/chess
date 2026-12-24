@@ -1,7 +1,8 @@
 import { START, rate, rest, type Rating } from '../shared/glicko'
 import type { GameRow, RatingKind, Result } from '../shared/types'
 
-export const RATED_MIN_PLIES = 2
+/** A game against the computer that is given up before this many moves by both sides together does not count for rating. */
+export const GIVEN_UP_PLIES = 10
 
 export async function getRating(db: D1Database, userId: string, kind: RatingKind, now = Date.now()): Promise<Rating> {
   const row = await db.prepare('SELECT rating, rd, vol, updated_at FROM ratings WHERE user_id = ? AND kind = ?')

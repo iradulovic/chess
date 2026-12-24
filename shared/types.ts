@@ -7,6 +7,8 @@ export type Clock = { kind: 'live'; base: number; inc: number } | { kind: 'daily
 
 export type Me = {
   user: { id: string; name: string; guest: boolean; mentor: string | null; hidden: boolean } | null
+  /** Has finished a game against the computer, rated or not. */
+  played: boolean
   ratings: Partial<Record<RatingKind, { rating: number; rd: number }>>
   streak: number
   today: boolean
