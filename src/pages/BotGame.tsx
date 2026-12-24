@@ -9,6 +9,7 @@ import { pickMove, type Book } from '../lib/bot'
 import { ending, openingOf, other, outcome, parts, replay, shortOpening, sideOf, steps } from '../lib/chess'
 import { engine } from '../lib/engine'
 import { useNow, useTitle } from '../lib/hooks'
+import { usePlaying } from '../lib/lobby'
 import { MENTORS, mentorById } from '../lib/mentors'
 import { play, soundFor } from '../lib/sound'
 import { StyleTeaser } from './Style'
@@ -41,6 +42,7 @@ export function BotGame() {
   const chess = useMemo(() => replay(game?.moves ?? []), [game?.moves])
   const list = useMemo(() => steps(game?.moves ?? []), [game?.moves])
   const over = game?.ended ?? null
+  usePlaying(Boolean(game && !over))
   const yours = Boolean(game && !over && sideOf(chess) === game.color)
   const timed = game?.clock.kind === 'live'
   const running = Boolean(timed && yours && game!.moves.length > 1)

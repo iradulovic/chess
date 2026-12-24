@@ -1,7 +1,7 @@
 import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { env, exports } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
-import type { ClientMsg, Me, ServerMsg } from '../../shared/types'
+import type { ClientMsg, LobbyMsg, LobbyNews, Me, ServerMsg } from '../../shared/types'
 import { parseLine } from '../../shared/line'
 import { judge, streakFrom } from '../../worker/index'
 
@@ -291,5 +291,115 @@ describe('games with friends', () => {
     expect((await p.call('/api/friend')).json).toEqual([])
     await expect(p.sit(uuid())).rejects.toThrow('404')
     expect((await p.call('/api/friend', 'POST', { clock: { kind: 'live', base: 1, inc: 0 } })).status).toBe(400)
+  })
+})
+
+describe('who is online', () => {
+  class Here {
+    last: Extract<LobbyNews, { t: 'lobby' }> | null = null
+    notes: string[] = []
+    game = ''
+    constructor(readonly ws: WebSocket) {
+      ws.addEventListener('message', (e) => { const m = JSON.parse(e.data as string) as LobbyNews; if (m.t === 'lobby') this.last = m; else if (m.t === 'start') this.game = m.game; else this.notes.push(m.message) })
+      ws.accept()
+    }
+    send(m: LobbyMsg) { this.ws.send(JSON.stringify(m)) }
+    async until(ok: (h: Here) => unknown) {
+      for (let i = 0; i < 200; i++) { if (this.last && ok(this)) return this.last; await new Promise((r) => setTimeout(r, 10)) }
+      throw new Error(`timed out ${JSON.stringify(this.last)} ${this.notes}`)
+    }
+    sees(id: string) { return this.last!.players.find((p) => p.id === id) }
+  }
+  const enter = async (p: Player) => {
+    const r = await exports.default.fetch(`${O}/api/lobby`, { headers: { Upgrade: 'websocket', Origin: O, Cookie: p.cookie } })
+    if (r.status !== 101) throw new Error(`no socket: ${r.status}`)
+    return new Here(r.webSocket!)
+  }
+  const clock = { kind: 'live', base: 600, inc: 0 } as const
+
+  it('lists players with their scores, once each, and drops them when they leave', async () => {
+    const [p, q] = [await Player.join('Lia'), await Player.join('Max')]
+    await p.call('/api/games/bot', 'POST', botGame())
+    const a = await enter(p), a2 = await enter(p), b = await enter(q)
+    await b.until((h) => h.sees(p.id) && h.sees(q.id))
+    expect(b.last!.players.filter((x) => x.id === p.id)).toHaveLength(1)
+    expect(b.sees(p.id)!.bot).toBeGreaterThan(800)
+    expect(b.sees(p.id)!.friend).toBeNull()
+    a.ws.close(1000)
+    await new Promise((r) => setTimeout(r, 50))
+    expect(b.sees(p.id)).toBeDefined()
+    a2.ws.close(1000)
+    await b.until((h) => !h.sees(p.id))
+  })
+  it('leaves out guests and people who hide, but lets them look', async () => {
+    const guest = await Player.join('Ned', false), shy = await Player.join('Ola'), q = await Player.join('Per')
+    await shy.call('/api/me', 'PATCH', { hidden: true })
+    const g = await enter(guest), s = await enter(shy), b = await enter(q)
+    await g.until((h) => h.sees(q.id)); await s.until((h) => h.sees(q.id)); await b.until((h) => h.sees(q.id))
+    expect(b.sees(guest.id)).toBeUndefined()
+    expect(b.sees(shy.id)).toBeUndefined()
+    g.send({ t: 'challenge', to: q.id, clock, rated: true })
+    await g.until((h) => h.notes.includes('Pick a username first.'))
+  })
+  it('turns an accepted challenge into one rated game for exactly these two', async () => {
+    const [p, q, r] = [await Player.join('Quin'), await Player.join('Rita'), await Player.join('Sam')]
+    const a = await enter(p), b = await enter(q), c = await enter(r)
+    await a.until((h) => h.sees(q.id))
+    a.send({ t: 'challenge', to: q.id, clock, rated: true })
+    await b.until((h) => h.last!.asks.length === 1)
+    expect(b.last!.asks[0]).toMatchObject({ from: p.id, rated: true, clock })
+    expect(a.last!.mine!.to).toBe(q.id)
+    // Somebody else cannot accept it.
+    c.send({ t: 'accept', from: p.id })
+    await c.until((h) => h.notes.length)
+    b.send({ t: 'accept', from: p.id }); b.send({ t: 'accept', from: p.id })
+    await a.until((h) => h.game); await b.until((h) => h.game)
+    expect(a.game).toBe(b.game)
+    expect(c.game).toBe('')
+    const seat = await (await p.sit(a.game)).until(() => true)
+    expect(seat).toMatchObject({ game: { status: 'playing', rated: true, clock } })
+    expect([seat.game.white!.id, seat.game.black!.id].sort()).toEqual([p.id, q.id].sort())
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM games WHERE white_id IN (?1, ?2) OR black_id IN (?1, ?2)').bind(p.id, q.id).first('n')).toBe(1)
+  })
+  it('handles no, never mind, and people already in a game', async () => {
+    const [p, q] = [await Player.join('Tea'), await Player.join('Ugo')]
+    const a = await enter(p), b = await enter(q)
+    await a.until((h) => h.sees(q.id))
+    a.send({ t: 'challenge', to: q.id, clock, rated: false })
+    await b.until((h) => h.last!.asks.length === 1)
+    a.send({ t: 'cancel' })
+    await b.until((h) => h.last!.asks.length === 0)
+    a.send({ t: 'challenge', to: q.id, clock, rated: false })
+    await a.until((h) => h.notes.some((n) => n.includes('One challenge at a time')))
+    await new Promise((r) => setTimeout(r, 2100))
+    a.send({ t: 'challenge', to: q.id, clock, rated: false })
+    await b.until((h) => h.last!.asks.length === 1)
+    b.send({ t: 'decline', from: p.id })
+    await a.until((h) => h.last!.mine === null && h.notes.some((n) => n.includes('cannot play right now')))
+    b.send({ t: 'busy', on: true })
+    await a.until((h) => h.sees(q.id)?.busy)
+    await new Promise((r) => setTimeout(r, 2100))
+    a.send({ t: 'challenge', to: q.id, clock, rated: false })
+    await a.until((h) => h.notes.some((n) => n.includes('is in a game')))
+    // Closing the tab takes an open challenge with it.
+    b.send({ t: 'busy', on: false })
+    await a.until((h) => !h.sees(q.id)?.busy)
+    await new Promise((r) => setTimeout(r, 2100))
+    a.send({ t: 'challenge', to: q.id, clock, rated: false })
+    await b.until((h) => h.last!.asks.length === 1)
+    a.ws.close(1000)
+    await b.until((h) => h.last!.asks.length === 0)
+  }, 15_000)
+  it('clears out connections that went silent', async () => {
+    const p = await Player.join('Vera'), q = await Player.join('Walt')
+    const a = await enter(p), b = await enter(q)
+    await b.until((h) => h.sees(p.id))
+    const lobby = env.LOBBY.getByName('main')
+    await runInDurableObject(lobby, async (_room, state) => {
+      for (const ws of state.getWebSockets()) { const x = ws.deserializeAttachment() as { who: { id: string }; since: number }; if (x.who.id === p.id) ws.serializeAttachment({ ...x, since: Date.now() - 120_000 }) }
+    })
+    expect(await runDurableObjectAlarm(lobby)).toBe(true)
+    await b.until((h) => !h.sees(p.id))
+    expect(a.last).not.toBeNull()
   })
 })

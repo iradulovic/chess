@@ -224,6 +224,17 @@ label:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offse
 .habits { display: grid; gap: 8px; font-size: 1.1rem; }
 .habits li { padding-left: 14px; border-left: 3px solid var(--accent); }
 .also { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; padding: 12px 6px; }
+.dot-text { display: inline-block; margin-right: 4px; vertical-align: 1px; }
+.hush { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.people-wrap { width: 100%; max-width: 760px; position: relative; }
+.people { width: 100%; border-collapse: collapse; }
+.people th, .people td { padding: 9px 8px; text-align: left; border-top: 1px solid var(--line); }
+.people thead th { border: 0; color: var(--muted); font-weight: 550; font-size: 0.9rem; }
+.people tbody th { color: var(--ink); font-size: 1rem; font-weight: 600; overflow-wrap: anywhere; }
+.people td { font-variant-numeric: tabular-nums; }
+.people td:last-child { text-align: right; position: relative; }
+.calls { position: fixed; z-index: 15; right: 20px; bottom: 20px; width: min(340px, calc(100vw - 32px)); display: grid; gap: 10px; pointer-events: none; }
+.call { pointer-events: auto; display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 12px; background: var(--panel); box-shadow: 0 10px 28px rgb(0 0 0 / 0.35); overflow-wrap: anywhere; }
 .account { display: grid; gap: 16px; justify-items: start; }
 .account summary { cursor: pointer; color: var(--muted); }
 .account details p { margin-top: 8px; max-width: 58ch; }
@@ -327,6 +338,7 @@ th, td { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
   #root { display: block; }
   .rail { position: fixed; z-index: 10; inset: auto 0 0; height: auto; flex-direction: row; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); gap: 0; overflow: visible; }
   .rail .brand { display: none; }
+  .calls { right: 16px; bottom: calc(78px + env(safe-area-inset-bottom)); }
   .rail a { flex: 1 1 0; min-width: 0; padding: 7px 0; font-size: 0.7rem; }
   main { padding-bottom: calc(66px + env(safe-area-inset-bottom)); }
   .page { padding: 22px 16px 36px; }

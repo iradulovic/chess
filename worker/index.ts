@@ -6,7 +6,10 @@ import type { Clock, Color, GameRow, Me, RatingKind, Reason, Result, Seat } from
 import { claim, cleanName, endSession, loginOf, readUser, renewLine, signIn, startSession, type User } from './auth'
 import { getRating, markDay, RATED_MIN_PLIES, saveRating, scoreFor } from './db'
 
+import type { Visitor } from './lobby'
+
 export { GameRoom } from './game-room'
+export { Lobby } from './lobby'
 
 const app = new Hono<{ Bindings: Env; Variables: { user: User | null } }>()
 const MENTORS = new Set(['morphy', 'capablanca', 'alekhine', 'tal', 'petrosian', 'fischer', 'karpov', 'kasparov', 'polgar', 'carlsen'])
@@ -64,7 +67,7 @@ async function me(db: D1Database, user: User | null, today: string): Promise<Me>
     db.prepare('SELECT day FROM days WHERE user_id = ? ORDER BY day DESC LIMIT 400').bind(user.id),
   ])
   return {
-    user: { id: user.id, name: user.name, guest: !user.login, mentor: user.mentor },
+    user: { id: user.id, name: user.name, guest: !user.login, mentor: user.mentor, hidden: Boolean(user.hidden) },
     ratings: Object.fromEntries(ratings!.results.map((r) => [r.kind, { rating: r.rating, rd: r.rd }])),
     ...streakFrom(days!.results.map((d) => d.day), today),
   }
@@ -79,7 +82,7 @@ app.post('/api/session', async (c) => {
   const name = `Guest ${1000 + (crypto.getRandomValues(new Uint16Array(1))[0]! % 9000)}`
   await c.env.DB.prepare('INSERT INTO users (id, name, created_at) VALUES (?, ?, ?)').bind(id, name, Date.now()).run()
   await startSession(c, id)
-  return c.json({ user: { id, name, guest: true, mentor: null }, ratings: {}, streak: 0, today: false } satisfies Me)
+  return c.json({ user: { id, name, guest: true, mentor: null, hidden: false }, ratings: {}, streak: 0, today: false } satisfies Me)
 })
 function username(input: unknown): string {
   const name = cleanName(String(input ?? ''))
@@ -89,7 +92,8 @@ function username(input: unknown): string {
 }
 app.patch('/api/me', async (c) => {
   const user = need(c.get('user'))
-  const b = await body<{ name: string; mentor: string | null }>(c)
+  const b = await body<{ name: string; mentor: string | null; hidden: boolean }>(c)
+  if (typeof b.hidden === 'boolean') await c.env.DB.prepare('UPDATE users SET hidden = ? WHERE id = ?').bind(b.hidden ? 1 : 0, user.id).run()
   if (b.name !== undefined) {
     const name = cleanName(String(b.name))
     if (user.login) {
@@ -320,6 +324,18 @@ app.get('/api/friend/:id/ws', async (c) => {
   headers.set('x-user', encodeURIComponent(JSON.stringify(seat(user))))
   headers.delete('cookie')
   return c.env.ROOMS.getByName(id).fetch(new Request(c.req.raw, { headers }))
+})
+
+// --- who is online
+app.get('/api/lobby', async (c) => {
+  const user = need(c.get('user'))
+  const rows = await c.env.DB.prepare(`SELECT kind, rating FROM ratings WHERE user_id = ? AND kind != 'puzzle'`).bind(user.id).all<{ kind: 'friend' | 'bot'; rating: number }>()
+  const of = (k: string) => rows.results.find((r) => r.kind === k)?.rating ?? null
+  const who: Visitor = { id: user.id, name: user.name, guest: !user.login, hidden: Boolean(user.hidden), friend: of('friend'), bot: of('bot') }
+  const headers = new Headers(c.req.raw.headers)
+  headers.set('x-visitor', encodeURIComponent(JSON.stringify(who)))
+  headers.delete('cookie')
+  return c.env.LOBBY.getByName('main').fetch(new Request(c.req.raw, { headers }))
 })
 
 // --- take your data with you

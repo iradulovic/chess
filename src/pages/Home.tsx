@@ -9,6 +9,7 @@ import { mentorById } from '../lib/mentors'
 import { daily, THEMES } from '../lib/puzzles'
 import { StyleTeaser } from './Style'
 import { PuzzleBoard } from './PuzzleBoard'
+import { OnlineLink } from './Online'
 import { savedBotGame } from './BotGame'
 
 export const myColor = (g: GameRow, id: string) => (g.white_id === id ? 'white' : 'black') as 'white' | 'black'
@@ -56,6 +57,7 @@ export function Home() {
           {paused ? <Link className="btn btn-main" href="/play/computer">Continue your game</Link> : <Link className="btn btn-main" href="/play">Play a game</Link>}
           <Link className="btn" href="/puzzles">Solve puzzles</Link>
         </div>
+        <OnlineLink />
 
         <dl className="figures">
           {([['bot', 'Computer'], ['friend', 'Friends'], ['puzzle', 'Puzzles']] as const).map(([k, name]) => {

@@ -6,7 +6,7 @@ export type Reason = 'checkmate' | 'resign' | 'time' | 'stalemate' | 'repetition
 export type Clock = { kind: 'live'; base: number; inc: number } | { kind: 'daily'; days: number } | { kind: 'none' }
 
 export type Me = {
-  user: { id: string; name: string; guest: boolean; mentor: string | null } | null
+  user: { id: string; name: string; guest: boolean; mentor: string | null; hidden: boolean } | null
   ratings: Partial<Record<RatingKind, { rating: number; rd: number }>>
   streak: number
   today: boolean
@@ -74,3 +74,17 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'state'; you: Color | null; now: number; online: { white: boolean; black: boolean }; game: RoomState }
   | { t: 'error'; message: string }
+
+/** The page of players who are online. */
+export type OnlinePlayer = { id: string; name: string; friend: number | null; bot: number | null; busy: boolean }
+export type Ask = { from: string; name: string; friend: number | null; clock: Clock; rated: boolean; left: number }
+export type LobbyMsg =
+  | { t: 'busy'; on: boolean }
+  | { t: 'challenge'; to: string; clock: Clock; rated: boolean }
+  | { t: 'cancel' }
+  | { t: 'accept'; from: string }
+  | { t: 'decline'; from: string }
+export type LobbyNews =
+  | { t: 'lobby'; players: OnlinePlayer[]; asks: Ask[]; mine: { to: string; left: number } | null }
+  | { t: 'start'; game: string }
+  | { t: 'note'; message: string }

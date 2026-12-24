@@ -2,7 +2,7 @@ import { getCookie, setCookie, deleteCookie } from 'hono/cookie'
 import type { Context } from 'hono'
 import { lineText, parseLine, PIECE_NAMES, type LineStep } from '../shared/line'
 
-export type User = { id: string; name: string; /** Null while the player is a guest. */ login: string | null; mentor: string | null }
+export type User = { id: string; name: string; /** Null while the player is a guest. */ login: string | null; mentor: string | null; hidden: number }
 export type AppContext = Context<{ Bindings: Env; Variables: { user: User | null } }>
 
 const YEAR = 365 * 86_400
@@ -16,7 +16,7 @@ const sha256 = async (s: string) => b64url(await crypto.subtle.digest('SHA-256',
 export async function readUser(c: AppContext): Promise<User | null> {
   const token = getCookie(c, COOKIE)
   if (!token) return null
-  return c.env.DB.prepare(`SELECT u.id, u.name, u.login, u.mentor FROM sessions s JOIN users u ON u.id = s.user_id
+  return c.env.DB.prepare(`SELECT u.id, u.name, u.login, u.mentor, u.hidden FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.token_hash = ? AND s.expires_at > ?`).bind(await sha256(token), Date.now()).first<User>()
 }
 

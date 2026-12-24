@@ -7,6 +7,7 @@ import { useMe } from '../lib/api'
 import { openingOf, other, outcome, parts, replay, shortOpening, sideOf, steps } from '../lib/chess'
 import { useNow, useTitle } from '../lib/hooks'
 import { play, soundFor } from '../lib/sound'
+import { usePlaying } from '../lib/lobby'
 import { clockLabel } from './Play'
 
 type State = Extract<ServerMsg, { t: 'state' }> & { skew: number }
@@ -81,6 +82,7 @@ export function FriendGame({ id }: { id: string }) {
   }, [server])
   useEffect(() => { openingOf(list).then(setOpening, () => {}) }, [list])
   useEffect(() => { if (g?.status === 'done' && state?.you) { play('end'); void refresh() } }, [g?.status, g?.diff !== null])
+  usePlaying(Boolean(g?.status === 'playing' && state?.you))
   useEffect(() => { if (g?.next && state?.you) nav(`/g/${g.next}`) }, [g?.next])
 
   const ticking = Boolean(g && g.status === 'playing' && g.clock.kind !== 'none' && (g.clock.kind === 'daily' || g.moves.length >= 2))

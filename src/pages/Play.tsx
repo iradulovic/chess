@@ -6,9 +6,10 @@ import { api, useMe } from '../lib/api'
 import { useAsync, useTitle } from '../lib/hooks'
 import { MENTORS } from '../lib/mentors'
 import { savedBotGame, startBotGame } from './BotGame'
+import { OnlineLink } from './Online'
 
 type Side = Color | 'random'
-const CLOCKS: { label: string; clock: Clock }[] = [
+export const CLOCKS: { label: string; clock: Clock }[] = [
   { label: 'No clock', clock: { kind: 'none' } },
   { label: '5 min', clock: { kind: 'live', base: 300, inc: 0 } },
   { label: '10 min', clock: { kind: 'live', base: 600, inc: 0 } },
@@ -22,7 +23,7 @@ const SLOW: typeof CLOCKS = [
 ]
 export const clockLabel = (c: Clock) => [...CLOCKS, ...SLOW].find((x) => JSON.stringify(x.clock) === JSON.stringify(c))?.label ?? 'Custom clock'
 
-function Choice<T extends string>({ legend, options, value, set }: { legend: string; options: [T, string][]; value: T; set: (v: T) => void }) {
+export function Choice<T extends string>({ legend, options, value, set }: { legend: string; options: [T, string][]; value: T; set: (v: T) => void }) {
   return (
     <fieldset className="choice"><legend>{legend}</legend>
       <div>{options.map(([v, l]) => <label key={v}><input type="radio" name={legend} checked={v === value} onChange={() => set(v)} /><span>{l}</span></label>)}</div>
@@ -93,7 +94,8 @@ export function Play() {
         </section>
         <section>
           <h2>With a friend</h2>
-          <p className="muted">You get a link to send. Your friend plays right in the browser, no account needed.</p>
+          <OnlineLink />
+          <p className="muted">Or get a link to send. Your friend plays right in the browser, no account needed.</p>
           <Choice legend="Live, both online now" options={CLOCKS.map((c, i) => [String(i), c.label])} value={fClock} set={setFClock} />
           <Choice legend="Slow, a move when you have time" options={SLOW.map((c, i) => [`s${i}`, c.label])} value={fClock} set={setFClock} />
           <Choice legend="Your colour" options={SIDES} value={fSide} set={setFSide} />

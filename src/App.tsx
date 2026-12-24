@@ -3,6 +3,7 @@ import { Link, Route, Switch, useLocation } from 'wouter'
 import type { Me } from '../shared/types'
 import { Loading, Notice } from './board/parts'
 import { loadMe, MeContext } from './lib/api'
+import { LobbyProvider } from './lib/lobby'
 import { Account } from './pages/Account'
 import { BotGame } from './pages/BotGame'
 import { FriendGame } from './pages/FriendGame'
@@ -10,6 +11,7 @@ import { Home } from './pages/Home'
 import { Learn, StylePicker } from './pages/Learn'
 import { ClassicGame, Library } from './pages/Library'
 import { LessonGame, Lessons } from './pages/Lessons'
+import { Challenges, Online } from './pages/Online'
 import { Opening } from './pages/Opening'
 import { Play } from './pages/Play'
 import { Progress } from './pages/Progress'
@@ -21,7 +23,7 @@ import { StyleMatch } from './pages/Style'
 const I = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>
 const NAV: [string, string, ReactNode, RegExp][] = [
   ['/', 'Today', <I d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" />, /^\/$/],
-  ['/play', 'Play', <I d="M12 3a3 3 0 0 1 2 5.2c.3 3 1.2 5 3 6.8H7c1.8-1.8 2.7-3.8 3-6.8A3 3 0 0 1 12 3zM6 18h12v3H6z" />, /^\/(play|g|review)/],
+  ['/play', 'Play', <I d="M12 3a3 3 0 0 1 2 5.2c.3 3 1.2 5 3 6.8H7c1.8-1.8 2.7-3.8 3-6.8A3 3 0 0 1 12 3zM6 18h12v3H6z" />, /^\/(play|g|review|online)/],
   ['/learn', 'Learn', <I d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z" />, /^\/(learn|lessons|openings)/],
   ['/puzzles', 'Puzzles', <I d="M4 8h4.5a2.2 2.2 0 1 1 4 0H17v4.3a2.2 2.2 0 1 1 0 4V21H4z" />, /^\/puzzles/],
   ['/library', 'Library', <I d="M5 4h3v16H5zM10.5 4h3v16h-3zM16 5l2.9-.8 3.5 15-2.9.8z" />, /^\/library/],
@@ -56,10 +58,11 @@ export function App() {
       <main id="main">
         {error ? <div className="page"><Notice retry={start}>{error}</Notice></div> : !me ? <div className="page"><Loading /></div> : (
           <MeContext.Provider value={{ me, refresh }}>
-            <Safety key={path}><Switch>
+            <LobbyProvider><Safety key={path}><Switch>
               <Route path="/"><Home /></Route>
               <Route path="/play"><Play /></Route>
               <Route path="/play/computer"><BotGame /></Route>
+              <Route path="/online"><Online /></Route>
               <Route path="/g/:id">{(p) => <FriendGame key={p.id} id={p.id} />}</Route>
               <Route path="/review/:id">{(p) => <Review key={p.id} id={p.id} />}</Route>
               <Route path="/learn"><Learn /></Route>
@@ -76,7 +79,7 @@ export function App() {
               <Route path="/account"><Account /></Route>
               <Route path="/about"><About /></Route>
               <Route><div className="page"><h1>Nothing on this square</h1><p>That page does not exist.</p><Link className="btn btn-main" href="/">Go home</Link></div></Route>
-            </Switch></Safety>
+            </Switch></Safety><Challenges /></LobbyProvider>
           </MeContext.Provider>
         )}
       </main>

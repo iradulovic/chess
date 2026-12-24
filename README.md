@@ -55,6 +55,10 @@ Glicko-2, updated after every game, with separate ratings for computer games, fr
 
 Anyone can play at once as a guest, remembered by a cookie. Taking a username gives a secret line, three pieces on three squares such as `knight f3, queen h5, rook d8`, which opens the account on another device. There are about 54 million lines, and an account accepts five wrong tries, then pauses for 15 minutes. Only a salted hash is stored. No email address, IP address or location is kept with a player, so a lost line can only be replaced from a browser that is still signed in.
 
+## Who is online
+
+`/online` lists players with a username who are on the site, with their ratings, and lets them challenge each other. One Durable Object (`worker/lobby.ts`) holds a sleeping WebSocket per open tab and stores nothing about them. A tab disconnects after two minutes in the background or ten without use. Anyone can hide in Settings.
+
 ## Rebuilding the data
 
 `npm run data` expects two downloads in `.data-cache/`: player collections from [PGN Mentor](https://www.pgnmentor.com/files.html) unpacked into `.data-cache/pgn/`, and `a.tsv` to `e.tsv` from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings). Puzzles are fetched directly.
