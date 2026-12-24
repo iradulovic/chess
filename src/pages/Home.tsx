@@ -36,11 +36,11 @@ export function Home() {
         {puzzle.value && (
           <PuzzleBoard puzzle={puzzle.value} onDone={done}>
             {(s) => (
-              <div className="caption">
-                <strong>{s.status === 'solved' ? (s.clean ? 'Solved. Nice start to the day.' : 'That was the idea.') : s.status === 'wrong' ? 'Not that one. Look again.' : `Puzzle of the day: ${s.side} to move`}</strong>
+              <div className="caption caption-tall"><span className="muted wide">Puzzle of the day</span>
+                <strong role="status">{s.message}</strong>
                 {s.status === 'solved'
                   ? <span className="muted">{puzzle.value!.themes.map((t) => THEMES[t]).filter(Boolean).slice(0, 3).join(', ')} · <Link href="/puzzles">More puzzles</Link></span>
-                  : <button className="link" onClick={s.hint}>Hint</button>}
+                  : <span className="actions"><button className="btn" onClick={s.hint}>Hint</button><button className="btn" onClick={s.solve}>Show solution</button></span>}
               </div>
             )}
           </PuzzleBoard>

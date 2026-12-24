@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
+import { Chess } from 'chess.js'
 import { LINES } from '../src/lib/lines'
 import { steps } from '../src/lib/chess'
 import { board, move, watch } from './helpers'
@@ -40,11 +41,24 @@ test('solve puzzles, and a wrong try can be corrected', async ({ page }) => {
     }, { message: `round ${round}` }).toBeTruthy()
     const [, fen, moves] = found!
     const list = steps(moves.split(' '), fen)
-    for (let i = 1; i < list.length - 1; i += 2) { await expect(board(page)).toHaveAttribute('data-fen', list[i]!.fen); await move(page, list[i + 1]!.uci) }
-    await expect(page.getByText('Correct')).toBeVisible()
+    if (round) {
+      // Two wrong tries, then the right moves must still be accepted.
+      const bad = new Chess(list[1]!.fen).moves({ verbose: true }).filter((m) => !m.promotion && !m.san.includes('#') && m.from + m.to !== list[2]!.uci.slice(0, 4)).slice(0, 2)
+      for (const [n, m] of bad.entries()) {
+        await expect(board(page)).toHaveAttribute('data-fen', list[1]!.fen)
+        await move(page, m.from + m.to)
+        await expect(page.getByText(n ? 'Move the marked piece' : 'is not the strongest')).toBeVisible()
+      }
+    }
+    for (let i = 1; i < list.length - 1; i += 2) {
+      await expect(board(page)).toHaveAttribute('data-fen', list[i]!.fen)
+      if (i > 1) await expect(page.getByText('Right! Now find the next move.')).toBeVisible()
+      await move(page, list[i + 1]!.uci)
+    }
+    await expect(page.getByText(round ? 'Solved, with help' : 'Correct', { exact: true })).toBeVisible()
     if (!round) await page.getByRole('button', { name: 'Next puzzle' }).click()
   }
-  await expect(page.getByText('2/2')).toBeVisible()
+  await expect(page.getByText('1/2')).toBeVisible()
   await page.screenshot({ path: 'test-results/shots/puzzle.png' })
   expect(problems).toEqual([])
 })
@@ -122,4 +136,12 @@ test('colour schemes apply everywhere and text stays readable', async ({ page })
   }
   await page.reload()
   await expect(page.locator('html')).toHaveAttribute('data-scheme', 'newsprint')
+})
+
+test('the puzzle of the day can always be finished', async ({ page }) => {
+  await page.goto('/')
+  await expect(board(page)).toHaveClass(/board-live/)
+  await page.screenshot({ path: 'test-results/shots/today.png' })
+  await page.getByRole('button', { name: 'Show solution' }).click()
+  await expect(page.getByText('Solved, with help')).toBeVisible()
 })

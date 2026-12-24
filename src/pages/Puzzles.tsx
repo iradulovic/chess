@@ -51,7 +51,7 @@ export function Puzzles() {
             {(s) => (
               <div className="caption caption-tall">
                 <strong className={s.status === 'solved' && s.clean ? 'good' : ''} role="status">
-                  {s.status === 'solved' ? (s.clean ? 'Correct' : 'Solution shown') : s.status === 'wrong' ? 'Not that one. Try again.' : `${s.side === 'white' ? 'White' : 'Black'} to move`}
+                  {s.message}
                 </strong>
                 {s.status === 'solved'
                   ? <button className="btn btn-main" autoFocus onClick={() => void next()}>Next puzzle</button>
@@ -64,7 +64,7 @@ export function Puzzles() {
       </section>
       <section className="table-side">
         <h1>Puzzles</h1>
-        <p className="lede">Find the best move for your side. Take your time: a wrong first try counts, thinking does not.</p>
+        <p className="lede">Each move has one right answer, and most puzzles take two or three moves. A wrong first try counts, thinking does not.</p>
         <dl className="figures"><div><dt>Puzzle rating</dt><dd>{Math.round(me.ratings.puzzle?.rating ?? 800)}</dd>{diff !== null && diff !== 0 && <small className={diff > 0 ? 'up' : 'down'}>{diff > 0 ? '+' : '−'}{Math.abs(Math.round(diff))}</small>}</div>
           <div><dt>This session</dt><dd>{run.filter(Boolean).length}/{run.length}</dd></div></dl>
         <fieldset className="choice"><legend>Practise</legend><div>

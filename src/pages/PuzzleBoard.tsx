@@ -5,7 +5,7 @@ import { parts, sideOf, uciOf } from '../lib/chess'
 import type { Puzzle } from '../lib/puzzles'
 import { play, soundFor } from '../lib/sound'
 
-export type PuzzleState = { status: 'solving' | 'wrong' | 'solved'; clean: boolean; side: 'white' | 'black'; hint: () => void; solve: () => void }
+export type PuzzleState = { status: 'solving' | 'wrong' | 'solved'; clean: boolean; side: 'white' | 'black'; message: string; hint: () => void; solve: () => void }
 
 /** A puzzle you solve on the board. `onDone` fires once, on the first mistake or on a clean solve. */
 export function PuzzleBoard({ puzzle, onDone, children }: { puzzle: Puzzle; onDone: (ok: boolean) => void; children: (s: PuzzleState) => React.ReactNode }) {
@@ -15,6 +15,8 @@ export function PuzzleBoard({ puzzle, onDone, children }: { puzzle: Puzzle; onDo
   const [clean, setClean] = useState(true)
   const [hint, setHint] = useState(false)
   const [auto, setAuto] = useState(false)
+  // Wrong tries at the current move, by name.
+  const [tries, setTries] = useState<string[]>([])
   const told = useRef(false)
   const solved = ply >= puzzle.moves.length
   const mine = ply % 2 === 1
@@ -26,6 +28,7 @@ export function PuzzleBoard({ puzzle, onDone, children }: { puzzle: Puzzle; onDo
     const m = chess.move(parts(uci))
     play(soundFor(m.san))
     setHint(false)
+    setTries([])
     setPly((n) => n + 1)
   }
   useEffect(() => {
@@ -45,19 +48,27 @@ export function PuzzleBoard({ puzzle, onDone, children }: { puzzle: Puzzle; onDo
   const onMove = (uci: string) => {
     const want = puzzle.moves[ply]!
     const probe = new Chess(chess.fen())
-    probe.move(parts(uci))
+    const { san } = probe.move(parts(uci))
     // Any checkmate solves the puzzle, not only the listed one.
-    if (uci === want || probe.isCheckmate()) { if (probe.isCheckmate()) setPly(puzzle.moves.length - 1); advance(uci) } else { play('bad'); setWrong(uci); fail() }
+    if (uci === want || probe.isCheckmate()) { if (probe.isCheckmate()) setPly(puzzle.moves.length - 1); advance(uci) } else { play('bad'); setWrong(uci); setTries([...tries, san]); if (tries.length >= 1) setHint(true); fail() }
   }
   const history = chess.history({ verbose: true })
   const next = puzzle.moves[ply]
+  const name = side === 'white' ? 'White' : 'Black'
+  const message = solved ? (clean ? 'Correct' : 'Solved, with help')
+    : auto ? 'Watch the solution'
+    : tries.length >= 2 ? `Not ${tries.at(-1)} either. Move the marked piece.`
+    : tries.length ? `${tries[0]} is not the strongest. Only one move works here.`
+    : hint ? 'Move the marked piece.'
+    : ply > 1 ? 'Right! Now find the next move.'
+    : `${name} to move. Find the best one.`
   return (
     <>
       <Board fen={shown} flip={side === 'black'} turn={mine && !solved && !wrong && !auto ? sideOf(chess) : null} onMove={onMove}
         last={wrong ?? (history.length ? uciOf(history.at(-1)!) : undefined)}
         marks={wrong ? { [wrong.slice(2, 4)]: 'bad' } : hint && next ? { [next.slice(0, 2)]: 'hint' } : solved ? { [puzzle.moves.at(-1)!.slice(2, 4)]: 'good' } : {}}
         label={`Puzzle, ${side} to move`} />
-      {children({ status: solved ? 'solved' : wrong ? 'wrong' : 'solving', clean, side, hint: () => { setHint(true); fail() }, solve: () => { fail(); setAuto(true) } })}
+      {children({ status: solved ? 'solved' : wrong ? 'wrong' : 'solving', clean, side, message, hint: () => { setHint(true); fail() }, solve: () => { fail(); setAuto(true) } })}
     </>
   )
 }
