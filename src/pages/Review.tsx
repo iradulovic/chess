@@ -12,8 +12,8 @@ import { reviewGame, winChance, type Moment, type Review as Rev } from '../lib/r
 import { play, soundFor } from '../lib/sound'
 import { myColor } from './Home'
 
-/** A game given up after a few moves says nothing about how someone plays. */
-const isTooShort = (plies: number, r: Rev) => plies < 10 && r.moments.length === 0
+/** A game given up after a few moves says nothing about how someone plays. A quick checkmate does. */
+const isTooShort = (g: GameRow) => g.moves.split(' ').length < 10 && g.reason !== 'checkmate'
 
 export function Review({ id }: { id: string }) {
   useTitle('Game review')
@@ -31,6 +31,7 @@ export function Review({ id }: { id: string }) {
 
   useEffect(() => {
     if (!load.value) return
+    if (isTooShort(load.value.game)) { setAt(list.length - 1); return }
     if (load.value.review) { setReview(load.value.review); setAt(load.value.review.moments[0]?.ply ?? list.length - 1); return }
     let stop = false
     setError('')
@@ -41,7 +42,6 @@ export function Review({ id }: { id: string }) {
         if (!r || stop) return
         setReview(r)
         setAt(r.moments[0]?.ply ?? list.length - 1)
-        if (isTooShort(list.length - 1, r)) return
         const opening = await openingOf(list).catch(() => '')
         await api(`/api/games/${id}/review`, 'PUT', { accuracy: r.accuracy, blunders: r.counts.blunder, mistakes: r.counts.mistake, data: r, opening })
       } catch (e) { if (!stop) setError((e as Error).message) }
@@ -52,7 +52,7 @@ export function Review({ id }: { id: string }) {
   if (load.error) return <div className="page"><Notice retry={load.reload}>{load.error}</Notice></div>
   if (!game) return <div className="page"><Loading /></div>
   const step = list[at]!
-  const tooShort = Boolean(review && isTooShort(list.length - 1, review))
+  const tooShort = isTooShort(game)
   const won = game.result === (color === 'white' ? '1-0' : '0-1')
   const moment = review?.moments.find((m) => m.ply === at)
   const go = (p: number) => { setRetry(null); setAt(p) }
@@ -102,7 +102,7 @@ export function Review({ id }: { id: string }) {
         <h1>{outcome(game.result, game.reason, color)}</h1>
         <p className="muted opening">{shortOpening(game.opening)}</p>
         {error && <Notice retry={() => setRun(run + 1)}>{error}</Notice>}
-        {!review && !error && (
+        {!review && !error && !tooShort && (
           <div className="group"><p role="status">Looking through your moves…</p><progress max={1} value={progress} aria-label="Review progress" /></div>
         )}
         {tooShort && <div className="group"><h2>Too short to judge</h2><p>This game ended before there was much to look at. Play at least five moves each and you get a review.</p></div>}

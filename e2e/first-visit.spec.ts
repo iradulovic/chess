@@ -26,7 +26,7 @@ test('a new player on a phone starts a friendly game in two taps, without scroll
   await page.getByRole('button', { name: 'Resign' }).click()
   await page.getByRole('button', { name: 'Yes, resign' }).click()
   await page.getByRole('link', { name: 'Review your mistakes' }).click()
-  await expect(page.getByText('Too short to judge')).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Too short to judge')).toBeVisible({ timeout: 12_000 })
   await expect(page.getByText('Accuracy', { exact: true })).toHaveCount(0)
   // From now on games count, and the first page asks for one thing only.
   await page.goto('/play')

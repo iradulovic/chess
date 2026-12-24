@@ -91,7 +91,8 @@ export function Play() {
           <p><strong>{chosen.name}</strong> <span className="muted">{chosen.rating}{level === near.id && ', your level'}{style && `, after ${MENTORS.find((m) => m.id === style)?.name}`}{terms && `, ${terms}`}</span></p>
           <p className="muted">{mode === 'rated' ? 'Counts for your rating.' : me.played ? 'Friendly, with hints and take-backs.' : 'A friendly first game, with hints and take-backs.'}</p>
           {!tuning && go}
-          <details onToggle={(e) => setTuning(e.currentTarget.open)}><summary>Change level, clock or colour</summary>
+          {/* Opened here rather than by the browser, so the button and the settings move together. */}
+          <details open={tuning}><summary onClick={(e) => { e.preventDefault(); setTuning(!tuning) }}>Change level, clock or colour</summary>
           <fieldset className="ladder"><legend>Level</legend>
             {LEVELS.map((l) => (
               <label key={l.id}><input type="radio" name="level" checked={level === l.id} onChange={() => setLevel(l.id)} />
