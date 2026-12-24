@@ -107,13 +107,13 @@ export function Review({ id }: { id: string }) {
           </dl>
           <EvalGraph evals={review.evals} at={at} go={go} flip={flip} moments={review.moments} />
           <div className="group">
-            <h2>{review.moments.length ? (review.moments.length === 1 ? 'The moment that mattered' : `The ${review.moments.length} moments that mattered`) : 'No serious mistakes'}</h2>
-            {!review.moments.length && <p>A clean game. Try the next level up.</p>}
+            <h2>{review.moments.length ? (review.moments.length === 1 ? 'The moment that mattered' : `The ${review.moments.length} moments that mattered`) : 'Nothing to correct'}</h2>
+            {!review.moments.length && <p>Every move held its own. Try the next level up.</p>}
             <ol className="moments">
               {review.moments.map((m) => (
                 <li key={m.ply} className={m.ply === at ? 'on' : ''}>
                   <button className="moment" aria-expanded={m.ply === at} onClick={() => go(m.ply)}>
-                    <strong>{Math.ceil(m.ply / 2)}{m.ply % 2 ? '.' : '…'} {list[m.ply]!.san}</strong><span className={`tag tag-${m.grade}`}>{m.grade === 'blunder' ? 'Blunder' : 'Mistake'}</span>
+                    <strong>{Math.ceil(m.ply / 2)}{m.ply % 2 ? '.' : '…'} {list[m.ply]!.san}</strong><span className={`tag tag-${m.grade}`}>{{ blunder: 'Blunder', mistake: 'Mistake', inaccuracy: 'Inaccuracy', good: 'Small slip', best: '' }[m.grade]}</span>
                   </button>
                   {m.ply === at && (
                     <div className="moment-body">

@@ -21,7 +21,7 @@ test('a whole rated game against the computer, saved and reviewed', async ({ pag
   await expect(page.getByRole('heading', { level: 1 })).toContainText('You lost by checkmate')
   await expect(page.getByText(/Your rating is now/)).toBeVisible()
   await page.getByRole('link', { name: 'Review your mistakes' }).click()
-  await expect(page.getByText('Accuracy')).toBeVisible({ timeout: 45_000 })
+  await expect(page.getByText('Accuracy', { exact: true })).toBeVisible({ timeout: 45_000 })
   expect(await page.locator('.moments li').count()).toBeGreaterThan(0)
   await page.locator('.moment').first().click()
   await expect(page.getByText('Better was')).toBeVisible()

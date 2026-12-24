@@ -106,12 +106,19 @@ describe('review', () => {
     }
     const r = (await reviewGame(list, 'white', async (fen) => [evals[list.findIndex((s) => s.fen === fen)]!], () => {}, () => false))!
     expect(r.counts.blunder).toBe(1)
-    expect(r.moments[0]).toMatchObject({ ply: 3, grade: 'blunder', why: 'It allows checkmate on the next move.' })
+    expect(r.moments.at(-1)).toMatchObject({ ply: 3, grade: 'blunder', why: 'It allows checkmate on the next move.' })
     expect(r.evals.at(-1)).toBe(-10_000)
   })
   it('does not let easy moves hide one disaster', () => {
     expect(overall([100, 100, 100])).toBe(100)
     expect(overall([...Array(19).fill(100), 0])).toBeLessThan(75)
+  })
+  it('still finds something to learn in a game lost bit by bit', async () => {
+    const list = steps(['e4', 'e5', 'Nf3', 'Nc6'])
+    const cps = [60, 0, -45, -45, -45]
+    const r = (await reviewGame(list, 'white', async (fen) => { const i = list.findIndex((s) => s.fen === fen); return [{ uci: i % 2 ? 'e7e5' : 'a2a3', cp: i % 2 ? -cps[i]! : cps[i]!, mate: null, pv: ['a2a3'] }] }, () => {}, () => false))!
+    expect(r.counts.blunder + r.counts.mistake).toBe(0)
+    expect(r.moments).toHaveLength(1)
   })
   it('names the piece that is lost', () => {
     const list = steps(['e4', 'e5', 'Qh5', 'Nc6', 'Qxe5+'])

@@ -72,13 +72,16 @@ export async function reviewGame(list: Step[], color: Color, analyse: Analyse, o
     counts[grade]++
     grades.push(grade)
     acc.push(moveAccuracy(drop))
-    if (grade === 'mistake' || grade === 'blunder') {
+    if (drop >= 3) {
       moments.push({ ply: i, grade, drop, best: best.uci, line: best.pv.slice(0, 5), why: explain(list[i - 1]!, list[i]!, best, lines[i] ?? null) })
     }
   }
   moments.sort((a, b) => b.drop - a.drop)
+  // Usually the real slips. In a game lost bit by bit, the single biggest step still teaches something.
+  const serious = moments.filter((m) => m.drop >= 7)
+  const shown = serious.length ? serious.slice(0, 3) : moments.slice(0, 1)
   return {
-    color, evals, counts, grades, moments: moments.slice(0, 3).sort((a, b) => a.ply - b.ply),
+    color, evals, counts, grades, moments: shown.sort((a, b) => a.ply - b.ply),
     accuracy: overall(acc),
   }
 }

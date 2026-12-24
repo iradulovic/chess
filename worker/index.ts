@@ -73,13 +73,14 @@ async function me(db: D1Database, env: Env, user: User | null, today: string): P
 
 app.get('/api/me', async (c) => c.json(await me(c.env.DB, c.env, c.get('user'), day(c.req.query('day')))))
 app.post('/api/session', async (c) => {
-  if (c.get('user')) return c.json({ ok: true })
+  const known = c.get('user')
+  if (known) return c.json(await me(c.env.DB, c.env, known, day(null)))
   if (!(await c.env.NEW_PLAYER_LIMIT.limit({ key: c.req.header('CF-Connecting-IP') ?? 'local' })).success) throw new Bad('Too many new players from here. Wait a minute.', 429)
   const id = crypto.randomUUID()
-  await c.env.DB.prepare('INSERT INTO users (id, name, created_at) VALUES (?, ?, ?)')
-    .bind(id, `Guest ${1000 + (crypto.getRandomValues(new Uint16Array(1))[0]! % 9000)}`, Date.now()).run()
+  const name = `Guest ${1000 + (crypto.getRandomValues(new Uint16Array(1))[0]! % 9000)}`
+  await c.env.DB.prepare('INSERT INTO users (id, name, created_at) VALUES (?, ?, ?)').bind(id, name, Date.now()).run()
   await startSession(c, id)
-  return c.json({ ok: true })
+  return c.json({ user: { id, name, guest: true, mentor: null }, google: googleReady(c.env), ratings: {}, streak: 0, today: false } satisfies Me)
 })
 app.patch('/api/me', async (c) => {
   const user = need(c.get('user'))

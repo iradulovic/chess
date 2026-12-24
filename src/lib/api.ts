@@ -19,8 +19,7 @@ export const today = () => { const d = new Date(); return new Date(d.getTime() -
 export async function loadMe(): Promise<Me> {
   const me = await api<Me>(`/api/me?day=${today()}`)
   if (me.user) return me
-  await api('/api/session', 'POST')
-  return api<Me>(`/api/me?day=${today()}`)
+  return api<Me>('/api/session', 'POST')
 }
 
 const files = new Map<string, Promise<unknown>>()
