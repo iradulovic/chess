@@ -1,0 +1,102 @@
+import { useState } from 'react'
+import { Link } from 'wouter'
+import type { GameRow } from '../../shared/types'
+import { Loading, Notice } from '../board/parts'
+import { api, today, useMe } from '../lib/api'
+import { outcome } from '../lib/chess'
+import { useAsync, useTitle } from '../lib/hooks'
+import { mentorById } from '../lib/mentors'
+import { daily, THEMES } from '../lib/puzzles'
+import { PuzzleBoard } from './PuzzleBoard'
+import { savedBotGame } from './BotGame'
+
+export const myColor = (g: GameRow, id: string) => (g.white_id === id ? 'white' : 'black') as 'white' | 'black'
+
+export function Home() {
+  useTitle('')
+  const { me, refresh } = useMe()
+  const user = me.user!
+  const mentor = mentorById(user.mentor)
+  const [rating] = useState(Math.round(me.ratings.puzzle?.rating ?? 800))
+  const puzzle = useAsync(() => daily(rating, today()), [rating])
+  const open = useAsync(() => api<GameRow[]>('/api/friend'), [])
+  const recent = useAsync(() => api<GameRow[]>('/api/games'), [])
+  const [paused] = useState(savedBotGame)
+  const done = async (ok: boolean) => {
+    const p = puzzle.value!
+    await api('/api/puzzles', 'POST', { id: p.id, rating: p.rating, ok, day: today() }).then(refresh, () => {})
+  }
+  const waiting = open.value?.filter((g) => g.status === 'playing') ?? []
+  const finished = recent.value?.filter((g) => g.status === 'done').slice(0, 4) ?? []
+  return (
+    <div className="table">
+      <section className="table-board" aria-label="Puzzle of the day">
+        {puzzle.error && <Notice retry={puzzle.reload}>{puzzle.error}</Notice>}
+        {!puzzle.value && !puzzle.error && <div className="board board-empty" />}
+        {puzzle.value && (
+          <PuzzleBoard puzzle={puzzle.value} onDone={done}>
+            {(s) => (
+              <div className="caption">
+                <strong>{s.status === 'solved' ? (s.clean ? 'Solved. Nice start to the day.' : 'That was the idea.') : s.status === 'wrong' ? 'Not that one. Look again.' : `Puzzle of the day: ${s.side} to move`}</strong>
+                {s.status === 'solved'
+                  ? <span className="muted">{puzzle.value!.themes.map((t) => THEMES[t]).filter(Boolean).slice(0, 3).join(', ')} · <Link href="/puzzles">More puzzles</Link></span>
+                  : <button className="link" onClick={s.hint}>Hint</button>}
+              </div>
+            )}
+          </PuzzleBoard>
+        )}
+      </section>
+      <section className="table-side">
+        <h1>{me.today ? `Good to see you, ${user.name}` : finished.length ? `Your move, ${user.name}` : 'Welcome back to chess'}</h1>
+        <p className="lede">
+          {me.streak > 0 ? `${me.streak} ${me.streak === 1 ? 'day' : 'days'} in a row${me.today ? '' : '. Play something today to keep it going'}.` : 'One game or a few puzzles is a full session. Ten minutes is enough.'}
+        </p>
+        <div className="actions">
+          {paused ? <Link className="btn btn-main" href="/play/computer">Continue your game</Link> : <Link className="btn btn-main" href="/play">Play a game</Link>}
+          <Link className="btn" href="/puzzles">Solve puzzles</Link>
+        </div>
+
+        <dl className="figures">
+          {([['bot', 'Computer'], ['friend', 'Friends'], ['puzzle', 'Puzzles']] as const).map(([k, name]) => {
+            const r = me.ratings[k]
+            return <div key={k}><dt>{name}</dt><dd>{r ? Math.round(r.rating) : '—'}</dd>{r && r.rd > 110 && <small className="muted">still settling</small>}</div>
+          })}
+        </dl>
+
+        {waiting.length > 0 && (
+          <div className="group">
+            <h2>Games with friends</h2>
+            <ul className="rows">
+              {waiting.map((g) => (
+                <li key={g.id}><Link href={`/g/${g.id}`}>
+                  <span>{g.white_id === user.id ? g.black_name : g.white_name}</span>
+                  <span className={g.turn_id === user.id ? 'tag tag-on' : 'muted'}>{g.turn_id === user.id ? 'Your move' : 'Waiting'}</span>
+                </Link></li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <div className="group">
+          <h2>{mentor ? `Learning from ${mentor.name}` : 'Pick a player to learn from'}</h2>
+          <p>{mentor ? mentor.habits[Math.floor(Date.now() / 86_400_000) % 3] : 'Choose a great player and the openings, puzzles and practice games follow their style.'}</p>
+          <Link href={mentor ? '/learn' : '/learn/style'}>{mentor ? 'Today’s practice' : 'See the ten players'}</Link>
+        </div>
+
+        {recent.value === null && !recent.error ? <Loading /> : finished.length > 0 && (
+          <div className="group">
+            <h2>Last games</h2>
+            <ul className="rows">
+              {finished.map((g) => (
+                <li key={g.id}><Link href={`/review/${g.id}`}>
+                  <span>{g.white_id === user.id ? g.black_name : g.white_name}</span>
+                  <span className="muted">{outcome(g.result, g.reason, myColor(g, user.id))}</span>
+                </Link></li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+    </div>
+  )
+}

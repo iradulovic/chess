@@ -1,0 +1,167 @@
+import { Chess } from 'chess.js'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'wouter'
+import type { GameRow } from '../../shared/types'
+import { Board, type Arrow } from '../board/Board'
+import { Loading, MoveList, Notice, PlayerBar, StepButtons } from '../board/parts'
+import { api, useMe } from '../lib/api'
+import { openingOf, outcome, parts, pgn, shortOpening, steps } from '../lib/chess'
+import { engine } from '../lib/engine'
+import { useAsync, useTitle } from '../lib/hooks'
+import { reviewGame, winChance, type Moment, type Review as Rev } from '../lib/review'
+import { play, soundFor } from '../lib/sound'
+import { myColor } from './Home'
+
+export function Review({ id }: { id: string }) {
+  useTitle('Game review')
+  const { me } = useMe()
+  const load = useAsync(() => api<{ game: GameRow; review: Rev | null }>(`/api/games/${id}`), [id])
+  const [review, setReview] = useState<Rev | null>(null)
+  const [progress, setProgress] = useState(0)
+  const [error, setError] = useState('')
+  const [run, setRun] = useState(0)
+  const [at, setAt] = useState(0)
+  const [retry, setRetry] = useState<{ m: Moment; fen: string; state: 'try' | 'checking' | 'yes' | 'no'; uci?: string } | null>(null)
+  const game = load.value?.game
+  const color = game ? myColor(game, me.user!.id) : 'white'
+  const list = useMemo(() => steps(game?.moves ? game.moves.split(' ') : []), [game])
+
+  useEffect(() => {
+    if (!load.value) return
+    if (load.value.review) { setReview(load.value.review); setAt(load.value.review.moments[0]?.ply ?? list.length - 1); return }
+    let stop = false
+    setError('')
+    setReview(null)
+    void (async () => {
+      try {
+        const r = await reviewGame(list, color, engine.analyse, (p) => !stop && setProgress(p), () => stop)
+        if (!r || stop) return
+        setReview(r)
+        setAt(r.moments[0]?.ply ?? list.length - 1)
+        const opening = await openingOf(list).catch(() => '')
+        await api(`/api/games/${id}/review`, 'PUT', { accuracy: r.accuracy, blunders: r.counts.blunder, mistakes: r.counts.mistake, data: r, opening })
+      } catch (e) { if (!stop) setError((e as Error).message) }
+    })()
+    return () => { stop = true }
+  }, [load.value, run])
+
+  if (load.error) return <div className="page"><Notice retry={load.reload}>{load.error}</Notice></div>
+  if (!game) return <div className="page"><Loading /></div>
+  const step = list[at]!
+  const moment = review?.moments.find((m) => m.ply === at)
+  const go = (p: number) => { setRetry(null); setAt(p) }
+  const san = (fen: string, uci: string) => new Chess(fen).move(parts(uci)).san
+
+  const attempt = async (uci: string) => {
+    const r = retry!
+    const c = new Chess(r.fen)
+    play(soundFor(c.move(parts(uci)).san))
+    setRetry({ ...r, state: 'checking', uci })
+    let good = uci === r.m.best || c.isCheckmate()
+    if (!good && !c.isGameOver()) {
+      try {
+        const reply = (await engine.analyse(c.fen(), { depth: 13, movetime: 500 }))[0]!
+        const best = review!.evals[r.m.ply - 1]! * (color === 'white' ? 1 : -1)
+        good = winChance(best) - winChance(-reply.cp) < 7
+      } catch { /* judged against the best move only */ }
+    }
+    play(good ? 'good' : 'bad')
+    setRetry({ ...r, state: good ? 'yes' : 'no', uci })
+  }
+  const shownFen = retry ? (retry.uci ? (() => { const c = new Chess(retry.fen); c.move(parts(retry.uci)); return c.fen() })() : retry.fen) : step.fen
+  const arrows: Arrow[] = !retry && moment ? [{ from: step.uci.slice(0, 2), to: step.uci.slice(2, 4), tone: 'bad' }, { from: moment.best.slice(0, 2), to: moment.best.slice(2, 4), tone: 'good' }] : []
+  const save = () => {
+    const text = pgn({ Event: 'Tabiya', White: game.white_name, Black: game.black_name, Date: new Date(game.created_at).toISOString().slice(0, 10).replaceAll('-', '.') }, game.moves.split(' '), game.result ?? '*')
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(new Blob([text], { type: 'application/x-chess-pgn' }))
+    a.download = 'game.pgn'
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
+  const flip = color === 'black'
+  return (
+    <div className="table">
+      <section className="table-board">
+        <PlayerBar name={flip ? game.white_name : game.black_name} color={flip ? 'white' : 'black'} fen={shownFen} />
+        <div className="with-bar">
+          {review && <EvalBar cp={review.evals[retry ? retry.m.ply - 1 : at]!} flip={flip} />}
+          {/* Shown from before a bad move, so both arrows start on their pieces. */}
+          <Board fen={!retry && moment ? list[at - 1]!.fen : shownFen} flip={flip} arrows={arrows} last={retry ? (retry.uci ?? list[retry.m.ply - 1]!.uci) : moment ? list[at - 1]!.uci : step.uci}
+            turn={retry && (retry.state === 'try') ? color : null} onMove={attempt}
+            marks={retry?.uci && retry.state !== 'checking' ? { [retry.uci.slice(2, 4)]: retry.state === 'yes' ? 'good' : 'bad' } : {}} />
+        </div>
+        <PlayerBar name={flip ? game.black_name : game.white_name} color={color} fen={shownFen} diff={flip ? game.black_diff : game.white_diff} />
+      </section>
+      <section className="table-side">
+        <h1>{outcome(game.result, game.reason, color)}</h1>
+        <p className="muted opening">{shortOpening(game.opening)}</p>
+        {error && <Notice retry={() => setRun(run + 1)}>{error}</Notice>}
+        {!review && !error && (
+          <div className="group"><p role="status">Looking through your moves…</p><progress max={1} value={progress} aria-label="Review progress" /></div>
+        )}
+        {review && <>
+          <dl className="figures">
+            <div><dt>Accuracy</dt><dd>{Math.round(review.accuracy)}%</dd></div>
+            <div><dt>Blunders</dt><dd>{review.counts.blunder}</dd></div>
+            <div><dt>Mistakes</dt><dd>{review.counts.mistake}</dd></div>
+          </dl>
+          <EvalGraph evals={review.evals} at={at} go={go} flip={flip} moments={review.moments} />
+          <div className="group">
+            <h2>{review.moments.length ? (review.moments.length === 1 ? 'The moment that mattered' : `The ${review.moments.length} moments that mattered`) : 'No serious mistakes'}</h2>
+            {!review.moments.length && <p>A clean game. Try the next level up.</p>}
+            <ol className="moments">
+              {review.moments.map((m) => (
+                <li key={m.ply} className={m.ply === at ? 'on' : ''}>
+                  <button className="moment" aria-expanded={m.ply === at} onClick={() => go(m.ply)}>
+                    <strong>{Math.ceil(m.ply / 2)}{m.ply % 2 ? '.' : '…'} {list[m.ply]!.san}</strong><span className={`tag tag-${m.grade}`}>{m.grade === 'blunder' ? 'Blunder' : 'Mistake'}</span>
+                  </button>
+                  {m.ply === at && (
+                    <div className="moment-body">
+                      {retry?.state === 'try' ? <p>Find something better. It is your move on the board.</p>
+                        : retry?.state === 'checking' ? <p>Checking…</p>
+                        : retry?.state === 'yes' ? <p className="good">Yes, {san(retry.fen, retry.uci!)} is much better.{retry.uci !== m.best && ` ${san(retry.fen, m.best)} was also strong.`}</p>
+                        : retry?.state === 'no' ? <p>Not quite. Try again, or look at the answer.</p>
+                        : <p>{m.why} Better was <strong>{san(list[m.ply - 1]!.fen, m.best)}</strong>.</p>}
+                      <div className="actions">
+                        {(!retry || retry.state === 'no') && <button className="btn" onClick={() => setRetry({ m, fen: list[m.ply - 1]!.fen, state: 'try' })}>Try again from here</button>}
+                        {retry && <button className="btn" onClick={() => setRetry(null)}>Show the answer</button>}
+                      </div>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+        </>}
+        <MoveList list={list} at={at} go={go} grades={review?.grades} />
+        <StepButtons at={at} max={list.length - 1} go={go} />
+        <div className="actions"><Link className="btn" href="/play">Play again</Link><button className="btn" onClick={save}>Download PGN</button></div>
+      </section>
+    </div>
+  )
+}
+
+export function EvalBar({ cp, flip }: { cp: number; flip: boolean }) {
+  const w = winChance(cp)
+  const text = Math.abs(cp) > 9000 ? `M${10_000 - Math.abs(cp)}` : (Math.abs(cp) / 100).toFixed(1)
+  return <div className={`evalbar ${flip ? 'evalbar-flip' : ''}`} role="img" aria-label={`${cp >= 0 ? 'White' : 'Black'} is ahead by ${text}`}><i style={{ height: `${w}%` }} /></div>
+}
+
+function EvalGraph({ evals, at, go, flip, moments }: { evals: number[]; at: number; go: (p: number) => void; flip: boolean; moments: Moment[] }) {
+  const n = Math.max(1, evals.length - 1)
+  const y = (cp: number) => { const v = winChance(cp); return flip ? v : 100 - v }
+  const pts = evals.map((e, i) => `${(i / n) * 300},${y(e) * 0.7}`)
+  const pick = (e: React.PointerEvent<SVGSVGElement>) => { const b = e.currentTarget.getBoundingClientRect(); go(Math.round(((e.clientX - b.left) / b.width) * n)) }
+  return (
+    <figure className="graph">
+      <figcaption>Your chances through the game</figcaption>
+      <svg viewBox="0 0 300 70" preserveAspectRatio="none" onPointerDown={pick} onPointerMove={(e) => e.buttons && pick(e)} role="img" aria-label="Winning chances after each move">
+        <polygon className="graph-fill" points={`0,70 ${pts.join(' ')} 300,70`} />
+        <line className="graph-mid" x1="0" x2="300" y1="35" y2="35" />
+        <polyline className="graph-line" points={pts.join(' ')} />
+        <line className="graph-at" x1={(at / n) * 300} x2={(at / n) * 300} y1="0" y2="70" />
+      </svg>
+      {moments.map((m) => <i key={m.ply} className="graph-dot" style={{ left: `${(m.ply / n) * 100}%`, top: `${y(evals[m.ply]!)}%` }} />)}
+    </figure>
+  )
+}

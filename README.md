@@ -1,0 +1,74 @@
+# Tabiya
+
+A small chess site for coming back to the game: play, learn from the greats, and watch yourself improve.
+
+- **Play the computer** at eight levels, plain or leaning toward the style of a great player. Stockfish runs in your browser.
+- **Play a friend** by sending a link, live with clocks or slowly over days.
+- **Review** every game: the moments that mattered, why, and a chance to try again from there.
+- **Learn** 18 openings with the reason behind each move, repeated just before you forget them.
+- **Pick a player to learn from**, from Morphy to Carlsen. Openings, puzzles, model games and practice games follow their style.
+- **Puzzles** at your level, about 6,700 of them.
+- **Library** of more than 1,500 great games from 1851 to 2026. Watch them, or guess the winner's moves.
+- **Progress**: ratings, results by colour and opening, blunders per game, days played.
+- Six colour schemes and five piece sets.
+
+## Run it
+
+Needs Node 24.
+
+```
+npm install
+npm run dev        # http://localhost:5173
+```
+
+Games are stored in a local database under `.wrangler/`.
+
+| Command | What it does |
+| --- | --- |
+| `npm test` | Unit tests, and the server in the real Workers runtime |
+| `npm run build` | Typecheck and build |
+| `npm run test:e2e` | Browser tests against the built site, including full games (run `npx playwright install chromium` once, and `npm run build` first) |
+| `npm run calibrate` | Play the computer levels against each other to check their spacing |
+| `npm run data` | Rebuild puzzles, openings and the library from their sources (see below) |
+| `npm run deploy` | Deploy `main` to Cloudflare |
+
+## How it is built
+
+One Cloudflare Worker serves the site and the API.
+
+| Path | |
+| --- | --- |
+| `src/` | React client. `board/` is the board, `lib/` the chess, engine and learning logic, `pages/` the screens |
+| `worker/` | API (`index.ts`), sign-in (`auth.ts`), ratings in D1 (`db.ts`), and `game-room.ts`: one Durable Object per friend game, the only authority on its moves, clocks and result |
+| `shared/` | Types, levels and Glicko-2, used by both sides |
+| `scripts/` | Data building, calibration, deploy |
+
+Results of computer games are replayed and judged on the server, but the opponent runs in the browser, so that rating is for your own use. Friend ratings only change through the game room.
+
+## Ratings
+
+Glicko-2, updated after every game, with separate ratings for computer games, friend games and puzzles. Everyone starts at 800. Numbers are this site's own scale, not FIDE's or chess.com's.
+
+## Google sign-in
+
+Optional. Without it everyone plays as a guest, with progress tied to their browser. To turn it on, create an OAuth client (type "Web application") in the Google Cloud console with the redirect address `https://<your site>/api/auth/google/callback`, then:
+
+```
+npx wrangler secret put GOOGLE_CLIENT_ID
+npx wrangler secret put GOOGLE_CLIENT_SECRET
+```
+
+Only the Google account id and first name are stored. No email address is requested.
+
+## Rebuilding the data
+
+`npm run data` expects two downloads in `.data-cache/`: player collections from [PGN Mentor](https://www.pgnmentor.com/files.html) unpacked into `.data-cache/pgn/`, and `a.tsv` to `e.tsv` from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings). Puzzles are fetched directly.
+
+## Licence and credits
+
+GPL-3.0-or-later, see [LICENSE](LICENSE).
+
+- [Stockfish](https://stockfishchess.org) 19 through [Stockfish.js](https://github.com/nmrugg/stockfish.js), GPL-3.0
+- Puzzles and opening names from the [Lichess open database](https://database.lichess.org), CC0
+- Master games collected from PGN Mentor
+- Piece sets: Classic by Colin M.L. Burnett (GPL-2.0+), Merida by Armando Hernandez Marroquin (GPL-2.0+), Chessnut by Alexis Luengas (Apache-2.0), Fantasy by Maurizio Monge (MIT), Outline by Maxime Chupin (GPL-3.0+)

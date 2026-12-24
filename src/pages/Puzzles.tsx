@@ -1,0 +1,78 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Loading, Notice } from '../board/parts'
+import { api, today, useMe } from '../lib/api'
+import { useTitle } from '../lib/hooks'
+import { mentorById } from '../lib/mentors'
+import { nextPuzzle, THEMES, type Puzzle } from '../lib/puzzles'
+import { PuzzleBoard } from './PuzzleBoard'
+
+const GROUPS: [string, string][] = [['all', 'Mixed'], ['mateIn1', 'Mate in one'], ['mateIn2', 'Mate in two'], ['fork', 'Forks'], ['pin', 'Pins'], ['hangingPiece', 'Hanging pieces'], ['endgame', 'Endgames'], ['defensiveMove', 'Defence']]
+
+export function Puzzles() {
+  useTitle('Puzzles')
+  const { me, refresh } = useMe()
+  const mentor = mentorById(me.user!.mentor)
+  const [theme, setTheme] = useState(() => (mentor && new URLSearchParams(location.search).get('style') ? 'mentor' : 'all'))
+  const [puzzle, setPuzzle] = useState<Puzzle | null>(null)
+  const [state, setState] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading')
+  const [diff, setDiff] = useState<number | null>(null)
+  const [run, setRun] = useState<boolean[]>([])
+  const seen = useRef<Set<string> | null>(null)
+  const rating = useRef(me.ratings.puzzle?.rating ?? 800)
+
+  const next = useCallback(async () => {
+    setState('loading')
+    setDiff(null)
+    try {
+      seen.current ??= new Set(await api<string[]>('/api/puzzles'))
+      const p = await nextPuzzle(rating.current, seen.current, theme === 'all' ? null : theme === 'mentor' ? mentor!.themes : [theme])
+      setPuzzle(p)
+      setState(p ? 'ready' : 'empty')
+    } catch { setState('error') }
+  }, [theme])
+  useEffect(() => { void next() }, [next])
+
+  const done = async (ok: boolean) => {
+    const p = puzzle!
+    seen.current!.add(p.id)
+    setRun((r) => [...r, ok])
+    try {
+      const out = await api<{ rating: number; diff: number }>('/api/puzzles', 'POST', { id: p.id, rating: p.rating, ok, day: today() })
+      rating.current = out.rating
+      setDiff(out.diff)
+      void refresh()
+    } catch { setDiff(null) }
+  }
+  return (
+    <div className="table">
+      <section className="table-board">
+        {state === 'ready' && puzzle ? (
+          <PuzzleBoard key={puzzle.id} puzzle={puzzle} onDone={done}>
+            {(s) => (
+              <div className="caption caption-tall">
+                <strong className={s.status === 'solved' && s.clean ? 'good' : ''} role="status">
+                  {s.status === 'solved' ? (s.clean ? 'Correct' : 'Solution shown') : s.status === 'wrong' ? 'Not that one. Try again.' : `${s.side === 'white' ? 'White' : 'Black'} to move`}
+                </strong>
+                {s.status === 'solved'
+                  ? <button className="btn btn-main" autoFocus onClick={() => void next()}>Next puzzle</button>
+                  : <span className="actions"><button className="btn" onClick={s.hint}>Hint</button><button className="btn" onClick={s.solve}>Show solution</button></span>}
+                {s.status === 'solved' && <span className="muted wide">Rated {puzzle.rating}. {puzzle.themes.map((t) => THEMES[t]).filter(Boolean).join(', ')}</span>}
+              </div>
+            )}
+          </PuzzleBoard>
+        ) : <div className="board board-empty">{state === 'loading' ? <Loading /> : state === 'empty' ? <p>You have solved every puzzle of this kind. Pick another.</p> : <Notice retry={() => void next()}>The puzzles did not load.</Notice>}</div>}
+      </section>
+      <section className="table-side">
+        <h1>Puzzles</h1>
+        <p className="lede">Find the best move for your side. Take your time: a wrong first try counts, thinking does not.</p>
+        <dl className="figures"><div><dt>Puzzle rating</dt><dd>{Math.round(me.ratings.puzzle?.rating ?? 800)}</dd>{diff !== null && diff !== 0 && <small className={diff > 0 ? 'up' : 'down'}>{diff > 0 ? '+' : '−'}{Math.abs(Math.round(diff))}</small>}</div>
+          <div><dt>This session</dt><dd>{run.filter(Boolean).length}/{run.length}</dd></div></dl>
+        <fieldset className="choice"><legend>Practise</legend><div>
+          {[...(mentor ? [['mentor', `In the style of ${mentor.name}`] as [string, string]] : []), ...GROUPS].map(([v, l]) => (
+            <label key={v}><input type="radio" name="theme" checked={theme === v} onChange={() => setTheme(v)} /><span>{l}</span></label>
+          ))}</div>
+        </fieldset>
+      </section>
+    </div>
+  )
+}

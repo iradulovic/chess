@@ -1,0 +1,75 @@
+export type Color = 'white' | 'black'
+export type Result = '1-0' | '0-1' | '1/2-1/2'
+export type RatingKind = 'bot' | 'friend' | 'puzzle'
+export type Reason = 'checkmate' | 'resign' | 'time' | 'stalemate' | 'repetition' | 'material' | 'fifty' | 'agreement' | 'aborted'
+
+export type Clock = { kind: 'live'; base: number; inc: number } | { kind: 'daily'; days: number } | { kind: 'none' }
+
+export type Me = {
+  user: { id: string; name: string; guest: boolean; mentor: string | null } | null
+  google: boolean
+  ratings: Partial<Record<RatingKind, { rating: number; rd: number }>>
+  streak: number
+  today: boolean
+}
+
+export type GameRow = {
+  id: string
+  kind: 'bot' | 'friend'
+  status: 'waiting' | 'playing' | 'done'
+  white_id: string | null
+  black_id: string | null
+  white_name: string
+  black_name: string
+  level: number | null
+  mentor: string | null
+  rated: number
+  clock: string | null
+  moves: string
+  result: Result | null
+  reason: Reason | null
+  opening: string | null
+  turn_id: string | null
+  white_diff: number | null
+  black_diff: number | null
+  created_at: number
+  updated_at: number
+  accuracy?: number | null
+  blunders?: number | null
+  mistakes?: number | null
+}
+
+export type Seat = { id: string; name: string; guest: boolean }
+export type RoomState = {
+  id: string
+  status: 'waiting' | 'playing' | 'done'
+  clock: Clock
+  rated: boolean
+  white: Seat | null
+  black: Seat | null
+  creator: string
+  /** Seat the next player takes. */
+  open: Color | null
+  moves: string[]
+  /** Milliseconds left as of `movedAt`. */
+  left: { white: number; black: number }
+  movedAt: number
+  draw: Color | null
+  rematch: Color | null
+  next: string | null
+  result: Result | null
+  reason: Reason | null
+  diff: { white: number; black: number } | null
+  createdAt: number
+}
+export type ClientMsg =
+  | { t: 'join' }
+  | { t: 'move'; uci: string; ply: number }
+  | { t: 'resign' }
+  | { t: 'abort' }
+  | { t: 'draw' }
+  | { t: 'decline' }
+  | { t: 'rematch' }
+export type ServerMsg =
+  | { t: 'state'; you: Color | null; now: number; online: { white: boolean; black: boolean }; game: RoomState }
+  | { t: 'error'; message: string }
