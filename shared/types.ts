@@ -48,6 +48,8 @@ export type RoomState = {
   white: Seat | null
   black: Seat | null
   creator: string
+  /** Friend ratings of signed-in players: from the start of the game, then the new ones once it is over. */
+  ratings?: { white: number | null; black: number | null }
   /** Seat the next player takes. */
   open: Color | null
   moves: string[]

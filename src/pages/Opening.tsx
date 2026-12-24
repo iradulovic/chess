@@ -4,7 +4,9 @@ import { Board } from '../board/Board'
 import { MoveList } from '../board/parts'
 import { api, today } from '../lib/api'
 import { steps } from '../lib/chess'
-import { useTitle } from '../lib/hooks'
+import { useAsync, useTitle } from '../lib/hooks'
+import { lessonsFor } from '../lib/lessons'
+import { surname } from '../lib/library'
 import { lineById } from '../lib/lines'
 import { MENTORS } from '../lib/mentors'
 import { play, soundFor } from '../lib/sound'
@@ -20,6 +22,7 @@ export function Opening({ id }: { id: string }) {
   const [show, setShow] = useState(false)
   const [bad, setBad] = useState<string | null>(null)
   const [saved, setSaved] = useState<string>('')
+  const great = useAsync(() => lessonsFor(id), [id])
   const mineAt = (ply: number) => (ply % 2 === 0) === (line?.side === 'white')
   const done = at >= list.length - 1
   const mine = !done && mineAt(at)
@@ -77,6 +80,8 @@ export function Opening({ id }: { id: string }) {
         )}
         <MoveList list={mode === 'guided' ? list : list.slice(0, at + 1)} at={at} go={() => {}} />
         <h2>The plan after this</h2><p>{line.plan}</p>
+        {great.value && great.value.length > 0 && <div className="group"><h2>See it in a great game</h2><ul className="rows">{great.value.slice(0, 3).map(({ game: g }) => (
+          <li key={g.id}><Link href={`/lessons/${g.id}`}><span>{g.title || `${surname(g.white)} against ${surname(g.black)}`}</span><span className="muted">{g.year}</span></Link></li>))}</ul></div>}
         {!done && <div className="actions">{mode === 'guided' ? <button className="btn" onClick={() => start('memory')}>I know this, test me</button> : <><button className="btn" disabled={!mine} onClick={() => { setShow(true); setSlips(slips + 1) }}>Show the move</button><button className="btn" onClick={() => start('guided')}>Follow the arrows again</button></>}</div>}
       </section>
     </div>

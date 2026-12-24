@@ -1,6 +1,6 @@
-import type { Color } from '../../shared/types'
-import type { Analyse, Line } from './bot'
-import { material, parts, type Step } from './chess'
+import type { Color } from '../../shared/types.ts'
+import type { Analyse, Line } from './bot.ts'
+import { material, parts, type Step } from './chess.ts'
 import { Chess } from 'chess.js'
 
 export type Grade = 'best' | 'good' | 'inaccuracy' | 'mistake' | 'blunder'
@@ -34,8 +34,10 @@ export function explain(before: Step, after: Step, best: Line, reply: Line | nul
   }
   if (reply) {
     const lost = run(after.fen, reply.pv, 5)
+    // What the move itself captured counts too, or every trade would look like a loss.
+    const net = lost.change + (material(after.fen) - material(before.fen)) * me
     const first = new Chess(after.fen).move(parts(reply.uci))
-    if (lost.change <= -2) return first.captured ? `It loses material: ${first.san} takes your ${NAMES[first.captured]}.` : `It loses material after ${first.san}.`
+    if (net <= -2) return first.captured ? `It loses material: ${first.san} takes your ${NAMES[first.captured]}.` : `It loses material after ${first.san}.`
   }
   const won = run(before.fen, best.pv, 5)
   if (won.change >= 2) return won.first ? `You could have won a ${NAMES[won.first]}.` : 'You could have won material.'

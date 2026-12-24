@@ -8,6 +8,7 @@ import { other, parts, shortOpening, steps } from '../lib/chess'
 import { engine } from '../lib/engine'
 import { useAsync, useTitle } from '../lib/hooks'
 import { classicMoves, fold, library, surname, type Classic } from '../lib/library'
+import { lessons } from '../lib/lessons'
 import { MENTORS } from '../lib/mentors'
 import { winChance } from '../lib/review'
 import { play, soundFor } from '../lib/sound'
@@ -86,6 +87,7 @@ function Watch({ g, list, guess }: Loaded & { guess: (c: Color) => void }) {
   const [at, setAt] = useState(0)
   const [flip, setFlip] = useState(g.result === '0-1')
   const [auto, setAuto] = useState(false)
+  const taught = useAsync(async () => (await lessons()).some((l) => l.game.id === g.id), [g.id])
   const [help, setHelp] = useState(false)
   const [score, setScore] = useState<{ ply: number; cp: number; best: string } | null>(null)
   const max = list.length - 1
@@ -118,6 +120,7 @@ function Watch({ g, list, guess }: Loaded & { guess: (c: Color) => void }) {
         <Heading g={g} />
         <div className="actions">
           <button className="btn btn-main" onClick={() => guess(g.result === '0-1' ? 'black' : 'white')}>Guess {surname(g.result === '0-1' ? g.black : g.white)}’s moves</button>
+          {taught.value && <Link className="btn" href={`/lessons/${g.id}`}>Learn it move by move</Link>}
           <button className="btn" onClick={() => setFlip(!flip)}>Turn board</button>
         </div>
         <MoveList list={list} at={at} go={go} />

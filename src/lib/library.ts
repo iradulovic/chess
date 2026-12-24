@@ -11,6 +11,6 @@ export async function library(): Promise<Classic[]> {
   return rows.map((r) => ({ id: r[0], white: r[1], black: r[2], whiteElo: r[3], blackElo: r[4], year: r[5], event: r[6], result: r[7], opening: r[8], tags: r[9].split(' '), plies: r[10], title: r[11], note: r[12] }))
 }
 export const classicMoves = async (id: number) => (await data<string[]>(`games/${Math.floor(id / 200)}.json`))[id % 200]!.split(' ')
-export const surname = (n: string) => n.split(' ').at(-1)!
+export const surname = (n: string) => (n === 'NN' ? 'an amateur' : n.split(' ').at(-1)!)
 /** Lowercase without accents, so "Polgar" finds "Polgár". */
 export const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()

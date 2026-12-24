@@ -6,6 +6,8 @@ A small chess site for coming back to the game: play, learn from the greats, and
 - **Play a friend** by sending a link, live with clocks or slowly over days.
 - **Review** every game: the moments that mattered, why, and a chance to try again from there.
 - **Learn** 18 openings with the reason behind each move, repeated just before you forget them.
+- **Lessons from 100 great games**: a reason for every move, and your turn at the big moments. Each opening links to games that used it, and back.
+- **Whose chess is yours like?** After three games the site compares your habits with ten great players and suggests one to learn from.
 - **Pick a player to learn from**, from Morphy to Carlsen. Openings, puzzles, model games and practice games follow their style.
 - **Puzzles** at your level, about 6,700 of them.
 - **Library** of more than 1,500 great games from 1851 to 2026. Watch them, or guess the winner's moves.
@@ -63,6 +65,12 @@ Only the Google account id and first name are stored. No email address is reques
 ## Rebuilding the data
 
 `npm run data` expects two downloads in `.data-cache/`: player collections from [PGN Mentor](https://www.pgnmentor.com/files.html) unpacked into `.data-cache/pgn/`, and `a.tsv` to `e.tsv` from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings). Puzzles are fetched directly.
+
+Lessons: `scripts/analyse-lessons.mjs` runs Stockfish over every position (about 20 minutes, can be resumed), then `scripts/build-lessons.mjs` writes the notes. Hand-written commentary lives in `scripts/lesson-notes.mjs`; everything else is worded by `scripts/commentary.mjs`, which only says what it can check on the board or with the engine.
+
+## How the style match works
+
+`src/lib/profile.ts` measures twelve habits in a game, such as trades, checks, early castling and pawn storms. `src/lib/match.ts` compares how you differ from amateurs of your level with how each great player differed from other masters. `scripts/build-styles.mjs` builds the averages from master games and a month of Lichess games (CC0), and tests the method on games it has not seen: from three games it names the right master 31% of the time (10% by chance), from twelve games 56%. Treat an early answer as a first impression.
 
 ## Licence and credits
 

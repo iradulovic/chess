@@ -34,7 +34,7 @@
     "test:e2e": "playwright test",
     "calibrate": "node scripts/calibrate.mjs",
     "types": "wrangler types",
-    "data": "node scripts/fetch-puzzles.mjs && node scripts/build-games.mjs",
+    "data": "node scripts/fetch-puzzles.mjs && node scripts/build-games.mjs && node scripts/build-styles.mjs && node scripts/analyse-lessons.mjs && node scripts/build-lessons.mjs",
     "deploy": "node scripts/deploy.mjs"
   }
 }

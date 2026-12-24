@@ -11,6 +11,7 @@ import { engine } from '../lib/engine'
 import { useNow, useTitle } from '../lib/hooks'
 import { MENTORS, mentorById } from '../lib/mentors'
 import { play, soundFor } from '../lib/sound'
+import { StyleTeaser } from './Style'
 
 type Saved = { id: string; moves: string[]; color: Color; level: number; mentor: string | null; clock: Clock; casual: boolean; left: number; movedAt: number; ended: Reason | null }
 const KEY = 'botgame'
@@ -138,6 +139,7 @@ export function BotGame() {
               {saved && <Link className="btn btn-main" href={`/review/${game.id}`}>Review your mistakes</Link>}
               <button className="btn" disabled={!saved} onClick={() => { startBotGame({ ...game, color: other(game.color) }); setSaved(null); setView(null); setGame(savedBotGame()) }}>Play again, other colour</button>
             </div>
+            {saved && !me.user!.mentor && <StyleTeaser />}
           </div>
         ) : <div role="status"><h1 className="status">{yours ? (chess.inCheck() ? 'You are in check' : 'Your move') : 'Thinking…'}</h1></div>}
         {engineError && <Notice retry={() => setGame({ ...game, moves: [...game.moves] })}>{engineError}</Notice>}

@@ -7,6 +7,7 @@ import { outcome } from '../lib/chess'
 import { useAsync, useTitle } from '../lib/hooks'
 import { mentorById } from '../lib/mentors'
 import { daily, THEMES } from '../lib/puzzles'
+import { StyleTeaser } from './Style'
 import { PuzzleBoard } from './PuzzleBoard'
 import { savedBotGame } from './BotGame'
 
@@ -77,6 +78,7 @@ export function Home() {
           </div>
         )}
 
+        {!mentor && <StyleTeaser />}
         <div className="group">
           <h2>{mentor ? `Learning from ${mentor.name}` : 'Pick a player to learn from'}</h2>
           <p>{mentor ? mentor.habits[Math.floor(Date.now() / 86_400_000) % 3] : 'Choose a great player and the openings, puzzles and practice games follow their style.'}</p>

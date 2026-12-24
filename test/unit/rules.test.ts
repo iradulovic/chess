@@ -120,6 +120,11 @@ describe('review', () => {
     expect(r.counts.blunder + r.counts.mistake).toBe(0)
     expect(r.moments).toHaveLength(1)
   })
+  it('does not call an even trade a loss', () => {
+    const list = steps(['e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6', 'Bxc6', 'dxc6'])
+    const why = explain(list[6]!, list[7]!, { uci: 'b5a4', cp: 40, mate: null, pv: ['b5a4'] }, { uci: 'd7c6', cp: 0, mate: null, pv: ['d7c6'] })
+    expect(why).not.toContain('loses material')
+  })
   it('names the piece that is lost', () => {
     const list = steps(['e4', 'e5', 'Qh5', 'Nc6', 'Qxe5+'])
     const why = explain(list[4]!, list[5]!, { uci: 'f1c4', cp: 40, mate: null, pv: ['f1c4'] }, { uci: 'c6e5', cp: 900, mate: null, pv: ['c6e5'] })

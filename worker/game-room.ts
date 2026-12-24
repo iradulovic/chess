@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Chess } from 'chess.js'
 import type { ClientMsg, Clock, Color, Reason, Result, RoomState, Seat, ServerMsg } from '../shared/types'
-import { settleFriendGame } from './db'
+import { getRating, settleFriendGame } from './db'
 
 type Stored = RoomState & { settled: boolean }
 type Attachment = { user: Seat }
@@ -48,6 +48,7 @@ export class GameRoom extends DurableObject<Env> {
       result: null, reason: null, diff: null, createdAt: now, settled: false,
     }
     const g = this.game
+    await this.readRatings()
     await this.env.DB.prepare(`INSERT OR IGNORE INTO games (id, kind, status, white_id, black_id, white_name, black_name, rated, clock, turn_id, created_at, updated_at)
       VALUES (?, 'friend', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       .bind(g.id, g.status, g.white?.id ?? null, g.black?.id ?? null, g.white?.name ?? '', g.black?.name ?? '',
@@ -63,6 +64,7 @@ export class GameRoom extends DurableObject<Env> {
     if (g.creator === from) g.creator = to
     // Playing yourself from two identities would be a free rating point.
     if (g.white?.id === g.black?.id) g.rated = false
+    await this.readRatings()
     await this.save()
     for (const ws of this.ctx.getWebSockets()) if ((ws.deserializeAttachment() as Attachment).user.id === from) ws.close(4001, 'signed in')
   }
@@ -145,6 +147,7 @@ export class GameRoom extends DurableObject<Env> {
     g.status = 'playing'
     g.movedAt = Date.now()
     if (g.white!.guest || g.black!.guest) g.rated = false
+    await this.readRatings()
     await this.env.DB.prepare(`UPDATE games SET status = 'playing', white_id = ?, black_id = ?, white_name = ?, black_name = ?, rated = ?, turn_id = ?, updated_at = ? WHERE id = ?`)
       .bind(g.white!.id, g.black!.id, g.white!.name, g.black!.name, g.rated ? 1 : 0, g.white!.id, g.movedAt, g.id).run()
     await this.save()
@@ -203,9 +206,20 @@ export class GameRoom extends DurableObject<Env> {
         id: g.id, white: g.white!.id, black: g.black!.id, result: g.result!, reason: g.reason!, moves: g.moves.join(' '), rated: g.rated, opening: null,
       })
       g.settled = true
+      if (g.diff) await this.readRatings()
     } catch (e) { this.log('settle_failed', e) }
     await this.save()
     this.broadcast()
+  }
+
+  /** Shown beside the names. A game is never held up because they could not be read. */
+  private async readRatings() {
+    const g = this.game!
+    const one = async (s: Seat | null) => (s && !s.guest ? (await getRating(this.env.DB, s.id, 'friend')).rating : null)
+    try {
+      const [white, black] = await Promise.all([one(g.white), one(g.black)])
+      g.ratings = { white, black }
+    } catch (e) { this.log('ratings_failed', e) }
   }
 
   private async abort() {

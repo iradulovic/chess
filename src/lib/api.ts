@@ -1,7 +1,10 @@
 import { createContext, useContext } from 'react'
 import type { Me } from '../../shared/types'
 
-export class ApiError extends Error { constructor(message: string, readonly status: number) { super(message) } }
+export class ApiError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) { super(message); this.status = status }
+}
 
 export async function api<T = unknown>(path: string, method = 'GET', data?: unknown): Promise<T> {
   let res: Response

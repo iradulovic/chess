@@ -7,7 +7,10 @@ import { replay } from '../lib/chess'
 import { useAsync, useTitle } from '../lib/hooks'
 import { library, surname } from '../lib/library'
 import { LINES, type Line } from '../lib/lines'
+import { doneLessons, lessons, nextUp } from '../lib/lessons'
 import { mentorById, MENTORS } from '../lib/mentors'
+import { LessonList } from './Lessons'
+import { StyleTeaser } from './Style'
 
 type Card = { line_id: string; step: number; due_at: number; runs: number }
 const fenAfter = (l: Line) => replay(l.moves.split(' ')).fen()
@@ -24,12 +27,14 @@ export function Learn() {
   const mentor = mentorById(me.user!.mentor)
   const cards = useAsync(() => api<Card[]>('/api/cards'), [])
   const games = useAsync(library, [])
+  const taught = useAsync(async () => ({ all: await lessons(), done: await doneLessons() }), [])
   const card = (l: Line) => cards.value?.find((c) => c.line_id === l.id)
   const starters = LINES.filter((l) => l.starter)
   const own = mentor ? LINES.filter((l) => mentor.lines.includes(l.id)) : []
   const rest = LINES.filter((l) => !own.includes(l) && !(l.starter))
   const due = LINES.filter((l) => card(l) && status(card(l)).due)
   const models = mentor ? (games.value?.filter((g) => g.tags.includes(mentor.id)) ?? []).sort((a, b) => Number(Boolean(b.title)) - Number(Boolean(a.title)) || a.plies - b.plies).slice(0, 4) : []
+  const nextLessons = taught.value ? nextUp(taught.value.all, taught.value.done, me.ratings.bot?.rating ?? 800, me.user!.mentor).slice(0, 4) : []
   const group = (title: string, about: string, lines: Line[]) => lines.length > 0 && (
     <section className="group"><h2>{title}</h2><p className="muted">{about}</p>
       <ul className="lines">{lines.map((l) => {
@@ -50,9 +55,13 @@ export function Learn() {
         </section>
       ) : (
         <section className="mentor-now"><div><h2>Whose chess do you like?</h2><p>Pick one of ten great players. Your openings, puzzles, model games and practice partner will follow their style.</p></div>
-          <div className="actions"><Link className="btn btn-main" href="/learn/style">Choose a player</Link></div></section>
+          <div className="actions"><Link className="btn btn-main" href="/learn/style">Choose a player</Link><Link className="btn" href="/learn/match">Find out whose chess mine is like</Link></div></section>
       )}
       {cards.error && <Notice retry={cards.reload}>{cards.error}</Notice>}
+      <section className="group"><h2>Lessons from great games</h2><p className="muted">A reason for every move, and your turn at the big moments.</p>
+        {taught.error ? <Notice retry={taught.reload}>{taught.error}</Notice> : !taught.value ? <Loading /> : <LessonList cards={nextLessons} done={taught.value.done} />}
+        <Link href="/lessons">All lessons</Link></section>
+      {mentor && <StyleTeaser />}
       {group('Ready to repeat', 'You learned these before. A quick run keeps them.', due)}
       {mentor && group(`Openings ${mentor.name} played`, 'Real choices from their games. Learn one as White and one or two as Black.', own)}
       {mentor && (

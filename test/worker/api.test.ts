@@ -153,6 +153,9 @@ describe('games with friends', () => {
     expect(end.game).toMatchObject({ status: 'done', result: '0-1', reason: 'checkmate' })
     expect(end.game.diff!.white).toBeLessThan(0)
     expect(end.game.diff!.black).toBeCloseTo(-end.game.diff!.white)
+    // Both players see both ratings, already updated.
+    expect(end.game.ratings!.white).toBeCloseTo(800 + end.game.diff!.white)
+    expect(end.game.ratings!.black).toBeCloseTo(800 + end.game.diff!.black)
     expect((await b.call<Me>('/api/me')).json.ratings.friend!.rating).toBeCloseTo(800 + end.game.diff!.black)
     expect((await w.call('/api/games')).json[0]).toMatchObject({ id, status: 'done', moves: FOOLS.join(' ') })
     expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM rating_history WHERE user_id = ?').bind(w.id).first('n')).toBe(1)
@@ -176,6 +179,7 @@ describe('games with friends', () => {
     await playAll(ws, bs, FOOLS)
     const s = await ws.until((x) => x.game.status === 'done')
     expect(s.game).toMatchObject({ rated: false, diff: null })
+    expect(Object.values(s.game.ratings!).filter((r) => r === null).length).toBeGreaterThan(0)
     expect((await b.call<Me>('/api/me')).json.ratings.friend).toBeUndefined()
   })
   it('loses on time through the alarm, even with nobody connected', async () => {

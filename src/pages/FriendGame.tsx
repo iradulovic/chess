@@ -98,7 +98,7 @@ export function FriendGame({ id }: { id: string }) {
   const left = (c: Color) => (g.clock.kind === 'none' ? null : g.left[c] - (ticking && turn === c ? now - state.skew - g.movedAt : 0))
   const move = (uci: string) => { play(soundFor(replay(moves).move(parts(uci)).san)); setSent({ uci, ply: g.moves.length }); send({ t: 'move', uci, ply: g.moves.length }) }
   const bar = (c: Color) => (
-    <PlayerBar name={g[c]?.name ?? 'Waiting for a friend'} sub={you === c ? 'you' : undefined} color={c} fen={step.fen} clock={left(c)}
+    <PlayerBar name={g[c]?.name ?? 'Waiting for a friend'} sub={[g[c] && (g[c].guest ? 'guest' : g.ratings?.[c] != null ? String(Math.round(g.ratings[c])) : ''), you === c && 'you'].filter(Boolean).join(' · ') || undefined} color={c} fen={step.fen} clock={left(c)}
       active={g.status === 'playing' && turn === c} online={g[c] ? state.online[c] : undefined} diff={g.diff?.[c]} />
   )
   const url = `${location.origin}/g/${g.id}`
@@ -121,7 +121,7 @@ export function FriendGame({ id }: { id: string }) {
         {error && <p className="error" role="alert">{error}</p>}
         {canJoin && (
           <div className="result"><h1>{(g.white ?? g.black)!.name} invites you to play</h1>
-            <p className="lede">You would play {g.open}. {clockLabel(g.clock)}{g.rated ? (me.user!.guest ? '. Rated only if you sign in first' : ', rated') : ', not rated'}.</p>
+            <p className="lede">You would play {g.open}. {clockLabel(g.clock)}{g.rated ? (me.user!.guest ? (me.google ? '. Rated only if you sign in first' : ', not rated for guests') : ', rated') : ', not rated'}.</p>
             <div className="actions"><button className="btn btn-main" onClick={() => send({ t: 'join' })}>Accept and play</button>
               {g.rated && me.user!.guest && me.google && <a className="btn" href={`/api/auth/google?back=/g/${g.id}`}>Sign in with Google first</a>}</div>
           </div>

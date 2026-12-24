@@ -213,6 +213,17 @@ label:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offse
 .mentors li { display: grid; gap: 9px; justify-items: start; align-content: start; border-top: 3px solid var(--line); padding-top: 14px; }
 .mentors li.on { border-color: var(--accent); }
 .mentors .btn { margin-top: 4px; }
+/* The note stays the same height for most moves, so the button under it does not jump. */
+.coach { display: grid; gap: 8px; align-content: start; min-height: 128px; background: var(--panel); border-radius: 12px; padding: 16px 18px; }
+.coach h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.coach h2 .tag { font-family: 'Instrument Sans Variable', sans-serif; }
+.coach-ask { display: grid; gap: 10px; justify-items: start; border-top: 1px solid var(--line); padding-top: 12px; margin-top: 4px; }
+.pips { display: flex; gap: 12px; list-style: none; padding: 0; }
+.pips li { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 10px; border: 2px solid var(--line); color: var(--muted); font: 700 1.2rem 'Bricolage Grotesque Variable', sans-serif; }
+.pips .on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.habits { display: grid; gap: 8px; font-size: 1.1rem; }
+.habits li { padding-left: 14px; border-left: 3px solid var(--accent); }
+.also { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; padding: 12px 6px; }
 .lines { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px 24px; }
 .lines a { display: grid; grid-template-columns: 104px 1fr; gap: 14px; align-items: center; color: inherit; text-decoration: none; padding: 6px; border-radius: 10px; }
 .lines a:hover { background: var(--panel); }
@@ -303,6 +314,9 @@ th, td { padding: 8px 14px 8px 0; border-bottom: 1px solid var(--line); }
 }
 @media (max-width: 700px) {
   html { scroll-padding-bottom: 90px; }
+  /* The note changes with every move, so it belongs right under the board. */
+  .lesson-side .coach { order: -2; min-height: 0; }
+  .lesson-side > .btn-main { order: -1; justify-self: stretch; }
   #root { display: block; }
   .rail { position: fixed; z-index: 10; inset: auto 0 0; height: auto; flex-direction: row; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); gap: 0; overflow: visible; }
   .rail .brand { display: none; }

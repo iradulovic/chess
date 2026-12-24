@@ -56,7 +56,10 @@ test('solve puzzles, and a wrong try can be corrected', async ({ page }) => {
       await move(page, list[i + 1]!.uci)
     }
     await expect(page.getByText(round ? 'Solved, with help' : 'Correct', { exact: true })).toBeVisible()
-    if (!round) await page.getByRole('button', { name: 'Next puzzle' }).click()
+    // A clean solve moves on by itself; one solved with help waits, so it can be studied.
+    const last = list.at(-1)!.fen
+    if (!round) await expect(board(page)).not.toHaveAttribute('data-fen', last, { timeout: 5000 })
+    else { await page.waitForTimeout(2500); await expect(board(page)).toHaveAttribute('data-fen', last) }
   }
   await expect(page.getByText('1/2')).toBeVisible()
   await page.screenshot({ path: 'test-results/shots/puzzle.png' })
@@ -84,7 +87,7 @@ test('find a famous game, watch it, and guess its moves', async ({ page }) => {
   expect(problems).toEqual([])
 })
 
-const PAGES = ['/', '/play', '/learn', '/puzzles', '/library', '/progress', '/settings', '/about']
+const PAGES = ['/', '/play', '/learn', '/puzzles', '/library', '/progress', '/settings', '/about', '/lessons', '/lessons/25', '/learn/match', '/openings/ruy']
 for (const [name, width, height] of [['desktop', 1366, 860], ['tablet', 820, 1100], ['phone', 360, 740]] as const) {
   test(`nothing overflows on ${name}`, async ({ page }) => {
     const problems = watch(page)

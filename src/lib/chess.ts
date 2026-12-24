@@ -1,6 +1,6 @@
 import { Chess, type Move, type Square } from 'chess.js'
-import type { Color, Reason, Result } from '../../shared/types'
-import { data } from './api'
+import type { Color, Reason, Result } from '../../shared/types.ts'
+import { data } from './api.ts'
 
 export const uciOf = (m: Move) => m.from + m.to + (m.promotion ?? '')
 export const parts = (uci: string) => ({ from: uci.slice(0, 2) as Square, to: uci.slice(2, 4) as Square, promotion: uci[4] })

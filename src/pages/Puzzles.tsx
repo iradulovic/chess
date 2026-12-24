@@ -17,6 +17,9 @@ export function Puzzles() {
   const [state, setState] = useState<'loading' | 'ready' | 'empty' | 'error'>('loading')
   const [diff, setDiff] = useState<number | null>(null)
   const [run, setRun] = useState<boolean[]>([])
+  // Solved without help, and the player likes to keep going: the next puzzle comes by itself.
+  const [flow, setFlow] = useState(() => localStorage.getItem('puzzle-flow') !== 'off')
+  const [finished, setFinished] = useState<string | null>(null)
   const seen = useRef<Set<string> | null>(null)
   const rating = useRef(me.ratings.puzzle?.rating ?? 800)
 
@@ -32,8 +35,15 @@ export function Puzzles() {
   }, [theme])
   useEffect(() => { void next() }, [next])
 
+  useEffect(() => {
+    if (!flow || !finished || finished !== puzzle?.id) return
+    const t = setTimeout(() => void next(), 1600)
+    return () => clearTimeout(t)
+  }, [flow, finished, puzzle, next])
+
   const done = async (ok: boolean) => {
     const p = puzzle!
+    if (ok) setFinished(p.id)
     seen.current!.add(p.id)
     setRun((r) => [...r, ok])
     try {
@@ -67,6 +77,7 @@ export function Puzzles() {
         <p className="lede">Each move has one right answer, and most puzzles take two or three moves. A wrong first try counts, thinking does not.</p>
         <dl className="figures"><div><dt>Puzzle rating</dt><dd>{Math.round(me.ratings.puzzle?.rating ?? 800)}</dd>{diff !== null && diff !== 0 && <small className={diff > 0 ? 'up' : 'down'}>{diff > 0 ? '+' : '−'}{Math.abs(Math.round(diff))}</small>}</div>
           <div><dt>This session</dt><dd>{run.filter(Boolean).length}/{run.length}</dd></div></dl>
+        <label className="check"><input type="checkbox" checked={flow} onChange={(e) => { setFlow(e.target.checked); localStorage.setItem('puzzle-flow', e.target.checked ? 'on' : 'off') }} /> Go to the next puzzle after a correct answer</label>
         <fieldset className="choice"><legend>Practise</legend><div>
           {[...(mentor ? [['mentor', `In the style of ${mentor.name}`] as [string, string]] : []), ...GROUPS].map(([v, l]) => (
             <label key={v}><input type="radio" name="theme" checked={theme === v} onChange={() => setTheme(v)} /><span>{l}</span></label>
