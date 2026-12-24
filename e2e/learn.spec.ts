@@ -87,7 +87,7 @@ test('find a famous game, watch it, and guess its moves', async ({ page }) => {
   expect(problems).toEqual([])
 })
 
-const PAGES = ['/', '/play', '/learn', '/puzzles', '/library', '/progress', '/settings', '/about', '/lessons', '/lessons/25', '/learn/match', '/openings/ruy']
+const PAGES = ['/', '/play', '/learn', '/puzzles', '/library', '/progress', '/settings', '/about', '/lessons', '/lessons/25', '/account', '/account?known=1', '/learn/match', '/openings/ruy']
 for (const [name, width, height] of [['desktop', 1366, 860], ['tablet', 820, 1100], ['phone', 360, 740]] as const) {
   test(`nothing overflows on ${name}`, async ({ page }) => {
     const problems = watch(page)
@@ -98,7 +98,7 @@ for (const [name, width, height] of [['desktop', 1366, 860], ['tablet', 820, 110
       await page.waitForTimeout(350)
       const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
       expect(wide, path).toBeLessThanOrEqual(0)
-      await page.screenshot({ path: `test-results/shots/${name}${path.replaceAll('/', '-')}.png` })
+      await page.screenshot({ path: `test-results/shots/${name}${path.replace(/[/?=]/g, '-')}.png` })
     }
     expect(problems).toEqual([])
   })

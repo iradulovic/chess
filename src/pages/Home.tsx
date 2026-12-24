@@ -64,6 +64,10 @@ export function Home() {
           })}
         </dl>
 
+        {user.guest && (Object.keys(me.ratings).length > 0
+          ? <div className="banner"><p>Your progress is only in this browser. A username keeps it, with no email or password.</p><div className="actions"><Link className="btn" href="/account">Pick a username</Link></div></div>
+          : <p className="muted">Played here before? <Link href="/account?known=1">Sign in with your username</Link></p>)}
+
         {waiting.length > 0 && (
           <div className="group">
             <h2>Games with friends</h2>

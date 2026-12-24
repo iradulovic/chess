@@ -98,7 +98,7 @@ export function Play() {
           <Choice legend="Slow, a move when you have time" options={SLOW.map((c, i) => [`s${i}`, c.label])} value={fClock} set={setFClock} />
           <Choice legend="Your colour" options={SIDES} value={fSide} set={setFSide} />
           {me.user!.guest
-            ? <p className="muted">Games between friends count for rating when both of you are signed in.{me.google && <> <a href="/api/auth/google?back=/play">Sign in with Google</a></>}</p>
+            ? <p className="muted">Games between friends count for rating when both of you have a username. <Link href="/account?back=/play">Pick one</Link></p>
             : <Choice legend="Rating" options={[['yes', 'Rated'], ['no', 'Just for fun']]} value={rated} set={setRated} />}
           <button className="btn btn-main" disabled={busy} onClick={invite}>Create invitation</button>
           {error && <p className="error" role="alert">{error}</p>}

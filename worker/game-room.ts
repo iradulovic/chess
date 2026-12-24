@@ -57,10 +57,10 @@ export class GameRoom extends DurableObject<Env> {
   }
 
   /** A guest signed in to an account that already existed: their seat follows them. */
-  async reseat(from: string, to: string): Promise<void> {
+  async reseat(from: string, to: string, name: string): Promise<void> {
     const g = this.game
     if (!g) return
-    for (const c of ['white', 'black'] as const) if (g[c]?.id === from) g[c] = { ...g[c]!, id: to, guest: false }
+    for (const c of ['white', 'black'] as const) if (g[c]?.id === from) g[c] = { id: to, name, guest: false }
     if (g.creator === from) g.creator = to
     // Playing yourself from two identities would be a free rating point.
     if (g.white?.id === g.black?.id) g.rated = false

@@ -3,7 +3,7 @@ import { Chess } from 'chess.js'
 import { LEVELS } from '../shared/levels'
 import { rate } from '../shared/glicko'
 import type { Clock, Color, GameRow, Me, RatingKind, Reason, Result, Seat } from '../shared/types'
-import { cleanName, endSession, googleCallback, googleReady, googleStart, readUser, startSession, type User } from './auth'
+import { claim, cleanName, endSession, loginOf, readUser, renewLine, signIn, startSession, type User } from './auth'
 import { getRating, markDay, RATED_MIN_PLIES, saveRating, scoreFor } from './db'
 
 export { GameRoom } from './game-room'
@@ -57,38 +57,49 @@ export function streakFrom(days: string[], today: string): { streak: number; tod
   return { streak, today: set.has(today) }
 }
 
-async function me(db: D1Database, env: Env, user: User | null, today: string): Promise<Me> {
-  if (!user) return { user: null, google: googleReady(env), ratings: {}, streak: 0, today: false }
+async function me(db: D1Database, user: User | null, today: string): Promise<Me> {
+  if (!user) return { user: null, ratings: {}, streak: 0, today: false }
   const [ratings, days] = await db.batch<{ kind: RatingKind; rating: number; rd: number; day: string }>([
     db.prepare('SELECT kind, rating, rd FROM ratings WHERE user_id = ?').bind(user.id),
     db.prepare('SELECT day FROM days WHERE user_id = ? ORDER BY day DESC LIMIT 400').bind(user.id),
   ])
   return {
-    user: { id: user.id, name: user.name, guest: !user.google_sub, mentor: user.mentor },
-    google: googleReady(env),
+    user: { id: user.id, name: user.name, guest: !user.login, mentor: user.mentor },
     ratings: Object.fromEntries(ratings!.results.map((r) => [r.kind, { rating: r.rating, rd: r.rd }])),
     ...streakFrom(days!.results.map((d) => d.day), today),
   }
 }
 
-app.get('/api/me', async (c) => c.json(await me(c.env.DB, c.env, c.get('user'), day(c.req.query('day')))))
+app.get('/api/me', async (c) => c.json(await me(c.env.DB, c.get('user'), day(c.req.query('day')))))
 app.post('/api/session', async (c) => {
   const known = c.get('user')
-  if (known) return c.json(await me(c.env.DB, c.env, known, day(null)))
+  if (known) return c.json(await me(c.env.DB, known, day(null)))
   if (!(await c.env.NEW_PLAYER_LIMIT.limit({ key: c.req.header('CF-Connecting-IP') ?? 'local' })).success) throw new Bad('Too many new players from here. Wait a minute.', 429)
   const id = crypto.randomUUID()
   const name = `Guest ${1000 + (crypto.getRandomValues(new Uint16Array(1))[0]! % 9000)}`
   await c.env.DB.prepare('INSERT INTO users (id, name, created_at) VALUES (?, ?, ?)').bind(id, name, Date.now()).run()
   await startSession(c, id)
-  return c.json({ user: { id, name, guest: true, mentor: null }, google: googleReady(c.env), ratings: {}, streak: 0, today: false } satisfies Me)
+  return c.json({ user: { id, name, guest: true, mentor: null }, ratings: {}, streak: 0, today: false } satisfies Me)
 })
+function username(input: unknown): string {
+  const name = cleanName(String(input ?? ''))
+  if (name.length < 2) throw new Bad('Pick a name with at least two characters.')
+  if (/^(guest|computer|deleted player)/i.test(name.normalize('NFKC'))) throw new Bad('That name is reserved. Try another.')
+  return name
+}
 app.patch('/api/me', async (c) => {
   const user = need(c.get('user'))
   const b = await body<{ name: string; mentor: string | null }>(c)
   if (b.name !== undefined) {
     const name = cleanName(String(b.name))
-    if (!name) throw new Bad('Enter a name.')
-    await c.env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, user.id).run()
+    if (user.login) {
+      // For an account the name is also what they sign in with.
+      const done = await c.env.DB.prepare('UPDATE OR IGNORE users SET name = ?, login = ? WHERE id = ?').bind(username(name), loginOf(name), user.id).run()
+      if (!done.meta.changes) throw new Bad('Someone already has that name. Try another.')
+    } else {
+      if (!name) throw new Bad('Enter a name.')
+      await c.env.DB.prepare('UPDATE users SET name = ? WHERE id = ?').bind(name, user.id).run()
+    }
   }
   if (b.mentor !== undefined) {
     if (b.mentor !== null && !MENTORS.has(b.mentor)) throw new Bad('Unknown player style.')
@@ -109,8 +120,26 @@ app.delete('/api/me', async (c) => {
   await endSession(c)
   return c.json({ ok: true })
 })
-app.get('/api/auth/google', googleStart)
-app.get('/api/auth/google/callback', googleCallback)
+app.post('/api/account', async (c) => {
+  const user = need(c.get('user'))
+  if (user.login) throw new Bad('You already have a username.')
+  const line = await claim(c.env.DB, user, username((await body<{ name: string }>(c)).name))
+  if (!line) throw new Bad('Someone already has that name. Try another.')
+  return c.json({ line })
+})
+app.post('/api/account/line', async (c) => {
+  const user = need(c.get('user'))
+  if (!user.login) throw new Bad('Pick a username first.')
+  return c.json({ line: await renewLine(c, user) })
+})
+app.post('/api/signin', async (c) => {
+  if (!(await c.env.NEW_PLAYER_LIMIT.limit({ key: `signin:${c.req.header('CF-Connecting-IP') ?? 'local'}` })).success) throw new Bad('Too many tries from here. Wait a minute.', 429)
+  const b = await body<{ name: string; line: string; keep: boolean }>(c)
+  const out = await signIn(c, cleanName(String(b.name ?? '')), String(b.line ?? '').slice(0, 200), b.keep !== false)
+  if (out === 'wait') throw new Bad('Too many wrong tries. Wait 15 minutes, then try again.', 429)
+  if (out === 'wrong') throw new Bad('That name and line do not belong together. Check both.')
+  return c.json({ ok: true })
+})
 app.post('/api/logout', async (c) => { await endSession(c); return c.json({ ok: true }) })
 
 // --- games against the computer
@@ -265,7 +294,7 @@ function parseClock(v: unknown): Clock {
   if (k?.kind === 'none') return { kind: 'none' }
   throw new Bad('Pick a time setting.')
 }
-const seat = (u: User): Seat => ({ id: u.id, name: u.name, guest: !u.google_sub })
+const seat = (u: User): Seat => ({ id: u.id, name: u.name, guest: !u.login })
 app.post('/api/friend', async (c) => {
   const user = need(c.get('user'))
   const b = await body<{ clock: Clock; color: Color | 'random'; rated: boolean }>(c)
@@ -274,7 +303,7 @@ app.post('/api/friend', async (c) => {
   const open = await c.env.DB.prepare(`SELECT COUNT(*) AS n FROM games WHERE kind = 'friend' AND status = 'waiting' AND (white_id = ?1 OR black_id = ?1)`).bind(user.id).first<{ n: number }>()
   if ((open?.n ?? 0) >= 20) throw new Bad('You have 20 open invitations. Cancel some first.')
   const id = crypto.randomUUID()
-  await c.env.ROOMS.getByName(id).create({ id, creator: seat(user), color, clock, rated: Boolean(b.rated) && Boolean(user.google_sub) })
+  await c.env.ROOMS.getByName(id).create({ id, creator: seat(user), color, clock, rated: Boolean(b.rated) && Boolean(user.login) })
   return c.json({ id })
 })
 app.get('/api/friend', async (c) => {

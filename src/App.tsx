@@ -3,6 +3,7 @@ import { Link, Route, Switch, useLocation } from 'wouter'
 import type { Me } from '../shared/types'
 import { Loading, Notice } from './board/parts'
 import { loadMe, MeContext } from './lib/api'
+import { Account } from './pages/Account'
 import { BotGame } from './pages/BotGame'
 import { FriendGame } from './pages/FriendGame'
 import { Home } from './pages/Home'
@@ -25,7 +26,7 @@ const NAV: [string, string, ReactNode, RegExp][] = [
   ['/puzzles', 'Puzzles', <I d="M4 8h4.5a2.2 2.2 0 1 1 4 0H17v4.3a2.2 2.2 0 1 1 0 4V21H4z" />, /^\/puzzles/],
   ['/library', 'Library', <I d="M5 4h3v16H5zM10.5 4h3v16h-3zM16 5l2.9-.8 3.5 15-2.9.8z" />, /^\/library/],
   ['/progress', 'Progress', <I d="M4 19V5M4 19h16M7 15l4-5 3 3 5-7" />, /^\/progress/],
-  ['/settings', 'Settings', <I d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" />, /^\/(settings|about)/],
+  ['/settings', 'Settings', <I d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" />, /^\/(settings|about|account)/],
 ]
 
 class Safety extends Component<{ children: ReactNode }, { failed: boolean }> {
@@ -72,6 +73,7 @@ export function App() {
               <Route path="/library/:id">{(p) => <ClassicGame key={p.id} id={p.id} />}</Route>
               <Route path="/progress"><Progress /></Route>
               <Route path="/settings"><Settings /></Route>
+              <Route path="/account"><Account /></Route>
               <Route path="/about"><About /></Route>
               <Route><div className="page"><h1>Nothing on this square</h1><p>That page does not exist.</p><Link className="btn btn-main" href="/">Go home</Link></div></Route>
             </Switch></Safety>

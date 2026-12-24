@@ -51,16 +51,9 @@ Results of computer games are replayed and judged on the server, but the opponen
 
 Glicko-2, updated after every game, with separate ratings for computer games, friend games and puzzles. Everyone starts at 800. Numbers are this site's own scale, not FIDE's or chess.com's.
 
-## Google sign-in
+## Usernames without passwords
 
-Optional. Without it everyone plays as a guest, with progress tied to their browser. To turn it on, create an OAuth client (type "Web application") in the Google Cloud console with the redirect address `https://<your site>/api/auth/google/callback`, then:
-
-```
-npx wrangler secret put GOOGLE_CLIENT_ID
-npx wrangler secret put GOOGLE_CLIENT_SECRET
-```
-
-Only the Google account id and first name are stored. No email address is requested.
+Anyone can play at once as a guest, remembered by a cookie. Taking a username gives a secret line, three pieces on three squares such as `knight f3, queen h5, rook d8`, which opens the account on another device. There are about 54 million lines, and an account accepts five wrong tries, then pauses for 15 minutes. Only a salted hash is stored. No email address, IP address or location is kept with a player, so a lost line can only be replaced from a browser that is still signed in.
 
 ## Rebuilding the data
 

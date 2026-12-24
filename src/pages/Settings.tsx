@@ -5,6 +5,7 @@ import { setPieces, usePieces } from '../board/pieces'
 import { api, useMe } from '../lib/api'
 import { useStored, useTitle } from '../lib/hooks'
 import { play } from '../lib/sound'
+import { SecretLine } from './Account'
 import { applyScheme, PIECES, SCHEMES } from '../lib/theme'
 
 const DEMO = 'r1bqk2r/ppp2ppp/2np1n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQ1RK1 w kq - 0 6'
@@ -18,7 +19,9 @@ export function Settings() {
   const [sound, setSound] = useStored<'on' | 'off'>('sound', 'on')
   const [name, setName] = useState(user.name)
   const [note, setNote] = useState('')
-  const [error, setError] = useState(() => ({ failed: 'Google sign-in did not finish. Try again.', off: 'Google sign-in is not set up on this site yet.' })[new URLSearchParams(location.search).get('signin') ?? ''] ?? '')
+  const [error, setError] = useState('')
+  const [line, setLine] = useState('')
+  const [renew, setRenew] = useState(false)
   const [sure, setSure] = useState(false)
   const file = useRef<HTMLInputElement>(null)
   const attempt = async (f: () => Promise<string>) => { setError(''); setNote(''); try { setNote(await f()) } catch (e) { setError((e as Error).message) } }
@@ -57,11 +60,15 @@ export function Settings() {
       </section>
       <section className="group"><h2>You</h2>
         <form className="inline" onSubmit={(e) => { e.preventDefault(); void attempt(async () => { await api('/api/me', 'PATCH', { name }); await refresh(); return 'Name saved.' }) }}>
-          <label className="field"><span>Name your friends see</span><input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} /></label><button className="btn" disabled={!name.trim() || name === user.name}>Save name</button>
+          <label className="field"><span>{user.guest ? 'Name your friends see' : 'Username'}</span><input value={name} maxLength={24} onChange={(e) => setName(e.target.value)} /></label><button className="btn" disabled={!name.trim() || name === user.name}>Save name</button>
         </form>
         {user.guest
-          ? <><p>You are playing as a guest. Your progress lives in this browser only{me.google ? '; sign in to keep it everywhere and to play rated games with friends.' : '. Download a copy now and then to be safe.'}</p>{me.google && <a className="btn btn-main" href="/api/auth/google?back=/settings">Sign in with Google</a>}</>
-          : <><p>Signed in with Google. Your progress follows you to any device.</p><button className="btn" onClick={() => attempt(async () => { await api('/api/logout', 'POST'); location.href = '/'; return '' })}>Sign out</button></>}
+          ? <><p>You are playing as a guest, so your progress lives in this browser only. Pick a username to keep it on any device and to play rated games with friends.</p>
+            <div className="actions"><Link className="btn btn-main" href="/account?back=/settings">Pick a username</Link><Link className="btn" href="/account?known=1&back=/settings">I already have one</Link></div></>
+          : line ? <><h3>Your new secret line</h3><SecretLine line={line} name={user.name} /></>
+          : <><p>Your username is <strong>{user.name}</strong>. This browser remembers you. On another device, sign in with your username and secret line.</p>
+            {renew ? <div className="banner"><p>Your old line stops working, and other browsers are signed out.</p><div className="actions"><button className="btn btn-main" onClick={() => attempt(async () => { const out = await api<{ line: string }>('/api/account/line', 'POST'); setLine(out.line); setRenew(false); return '' })}>Get a new line</button><button className="btn" onClick={() => setRenew(false)}>Keep the old one</button></div></div>
+              : <div className="actions"><button className="btn" onClick={() => setRenew(true)}>I lost my secret line</button><button className="btn" onClick={() => attempt(async () => { await api('/api/logout', 'POST'); location.href = '/'; return '' })}>Sign out</button></div>}</>}
       </section>
       <section className="group"><h2>Your data</h2>
         <p>Take your games, reviews, puzzles and ratings with you, or add them to this account from a file.</p>

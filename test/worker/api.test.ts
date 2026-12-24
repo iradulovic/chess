@@ -2,12 +2,15 @@ import { runDurableObjectAlarm, runInDurableObject } from 'cloudflare:test'
 import { env, exports } from 'cloudflare:workers'
 import { describe, expect, it } from 'vitest'
 import type { ClientMsg, Me, ServerMsg } from '../../shared/types'
+import { parseLine } from '../../shared/line'
 import { judge, streakFrom } from '../../worker/index'
 
 const O = 'https://chess.test'
 let ip = 0
 class Player {
   cookie = ''
+  name = ''
+  line = ''
   id = ''
   async call<T = any>(path: string, method = 'GET', body?: unknown): Promise<{ status: number; json: T }> {
     const r = await exports.default.fetch(O + path, { method, headers: { Origin: O, Cookie: this.cookie, 'CF-Connecting-IP': `10.0.0.${ip}` }, ...(body !== undefined && { body: JSON.stringify(body) }) })
@@ -21,7 +24,8 @@ class Player {
     await p.call('/api/session', 'POST')
     p.id = (await p.call<Me>('/api/me')).json.user!.id
     await p.call('/api/me', 'PATCH', { name })
-    if (account) await env.DB.prepare('UPDATE users SET google_sub = ? WHERE id = ?').bind(`g-${p.id}`, p.id).run()
+    p.name = account ? `${name}${ip}` : name
+    if (account) p.line = (await p.call('/api/account', 'POST', { name: p.name })).json.line
     return p
   }
   async sit(id: string) {
@@ -129,6 +133,71 @@ describe('practice', () => {
   })
 })
 
+describe('usernames and secret lines', () => {
+  const fresh = async () => Player.join('visitor', false)
+  it('gives a readable line once, and never stores it in the open', async () => {
+    const p = await Player.join('Nell')
+    expect(parseLine(p.line)).toHaveLength(3)
+    const row = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(p.id).first()
+    expect(JSON.stringify(row)).not.toContain(p.line)
+    expect((await p.call<Me>('/api/me')).json.user).toMatchObject({ name: p.name, guest: false })
+    expect((await p.call('/api/account', 'POST', { name: 'Another' })).status).toBe(400)
+  })
+  it('opens the account on a new device, however the line is typed', async () => {
+    const p = await Player.join('Olga')
+    await p.call('/api/games/bot', 'POST', botGame())
+    const q = await fresh()
+    expect((await q.call('/api/signin', 'POST', { name: p.name.toUpperCase(), line: p.line.toUpperCase().replaceAll(',', ' - ') })).status).toBe(200)
+    const me = (await q.call<Me>('/api/me')).json
+    expect(me.user).toMatchObject({ id: p.id, guest: false })
+    expect(me.ratings.bot).toBeDefined()
+    // The first device stays signed in.
+    expect((await p.call<Me>('/api/me')).json.user!.id).toBe(p.id)
+  })
+  it('stops guessing after five wrong tries, even with the right line, then opens again', async () => {
+    const p = await Player.join('Pia')
+    const q = await fresh()
+    const wrong = p.line.startsWith('king a1') ? 'king a2, king a3, king a4' : 'king a1, king a2, king a3'
+    const all = await Promise.all(Array.from({ length: 8 }, () => q.call('/api/signin', 'POST', { name: p.name, line: wrong })))
+    expect(all.filter((r) => r.status === 400)).toHaveLength(5)
+    expect(all.filter((r) => r.status === 429)).toHaveLength(3)
+    expect((await q.call('/api/signin', 'POST', { name: p.name, line: p.line })).status).toBe(429)
+    await env.DB.prepare('UPDATE users SET tried_at = tried_at - 1000000 WHERE id = ?').bind(p.id).run()
+    expect((await q.call('/api/signin', 'POST', { name: p.name, line: p.line })).status).toBe(200)
+  })
+  it('brings guest progress along only when asked', async () => {
+    const p = await Player.join('Rae')
+    const mine = await fresh(), theirs = await fresh()
+    for (const g of [mine, theirs]) await g.call('/api/games/bot', 'POST', botGame())
+    await theirs.call('/api/signin', 'POST', { name: p.name, line: p.line, keep: false })
+    expect((await p.call('/api/games')).json).toHaveLength(0)
+    await mine.call('/api/signin', 'POST', { name: p.name, line: p.line, keep: true })
+    expect((await p.call('/api/games')).json).toHaveLength(1)
+    expect((await p.call('/api/games')).json[0].black_name).toBe(p.name)
+    expect(await env.DB.prepare('SELECT COUNT(*) AS n FROM users WHERE id = ?').bind(mine.id).first('n')).toBe(0)
+  })
+  it('keeps names unique, whatever the case, and protects reserved ones', async () => {
+    const p = await Player.join('Sol')
+    const q = await fresh()
+    expect((await q.call('/api/account', 'POST', { name: p.name.toUpperCase() })).status).toBe(400)
+    for (const name of ['Guest 1', 'computer: Master', 'x', '']) expect((await q.call('/api/account', 'POST', { name })).status, name).toBe(400)
+    const other = await Player.join('Tom')
+    expect((await other.call('/api/me', 'PATCH', { name: p.name })).status).toBe(400)
+  })
+  it('replaces a lost line and signs other browsers out', async () => {
+    const p = await Player.join('Uma')
+    const q = await fresh()
+    await q.call('/api/signin', 'POST', { name: p.name, line: p.line })
+    expect((await q.call<Me>('/api/me')).json.user!.id).toBe(p.id)
+    const { line } = (await p.call('/api/account/line', 'POST')).json
+    expect((await q.call<Me>('/api/me')).json.user).toBeNull()
+    expect((await p.call<Me>('/api/me')).json.user!.id).toBe(p.id)
+    const r = await fresh()
+    expect((await r.call('/api/signin', 'POST', { name: p.name, line: p.line })).status).toBe(400)
+    expect((await r.call('/api/signin', 'POST', { name: p.name, line })).status).toBe(200)
+  })
+})
+
 describe('games with friends', () => {
   async function table(clock: unknown = { kind: 'none' }, guest = false) {
     const [w, b] = [await Player.join('Ivy'), await Player.join('Jo', !guest)]
@@ -209,7 +278,7 @@ describe('games with friends', () => {
     const { id, b, ws, bs } = await table({ kind: 'daily', days: 3 }, true)
     await playAll(ws, bs, ['e2e4'])
     const account = await Player.join('Lee')
-    await env.ROOMS.getByName(id).reseat(b.id, account.id)
+    await env.ROOMS.getByName(id).reseat(b.id, account.id, account.name)
     const seat = await account.sit(id)
     expect((await seat.until(() => true)).you).toBe('black')
   })

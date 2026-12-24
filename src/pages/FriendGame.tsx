@@ -121,9 +121,9 @@ export function FriendGame({ id }: { id: string }) {
         {error && <p className="error" role="alert">{error}</p>}
         {canJoin && (
           <div className="result"><h1>{(g.white ?? g.black)!.name} invites you to play</h1>
-            <p className="lede">You would play {g.open}. {clockLabel(g.clock)}{g.rated ? (me.user!.guest ? (me.google ? '. Rated only if you sign in first' : ', not rated for guests') : ', rated') : ', not rated'}.</p>
+            <p className="lede">You would play {g.open}. {clockLabel(g.clock)}{g.rated ? (me.user!.guest ? '. It counts for rating if you pick a username first' : ', rated') : ', not rated'}.</p>
             <div className="actions"><button className="btn btn-main" onClick={() => send({ t: 'join' })}>Accept and play</button>
-              {g.rated && me.user!.guest && me.google && <a className="btn" href={`/api/auth/google?back=/g/${g.id}`}>Sign in with Google first</a>}</div>
+              {g.rated && me.user!.guest && <Link className="btn" href={`/account?back=/g/${g.id}`}>Pick a username first</Link>}</div>
           </div>
         )}
         {g.status === 'waiting' && you && (
