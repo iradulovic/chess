@@ -54,3 +54,9 @@ test('two usernames, a rated game with both ratings, and the same account on a n
   await expect(phone.getByRole('list', { name: 'Your secret line' }).locator('li')).toHaveCount(3)
   expect(problems.flat()).toEqual([])
 })
+
+test('a file that is missing during an update is never kept by the browser', async ({ request }) => {
+  for (const path of ['/static/index-old.css', '/static/index-old.js', '/data/lessons/none.json']) {
+    expect((await request.get(path)).headers()['cache-control'], path).toContain('max-age=0')
+  }
+})
