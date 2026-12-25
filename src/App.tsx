@@ -5,6 +5,7 @@ import { Loading, Notice } from './board/parts'
 import { loadMe, MeContext } from './lib/api'
 import { LobbyProvider } from './lib/lobby'
 import { Account } from './pages/Account'
+import { Ahead } from './pages/Ahead'
 import { BasicLesson, Basics } from './pages/Basics'
 import { BotGame } from './pages/BotGame'
 import { FriendGame } from './pages/FriendGame'
@@ -76,6 +77,7 @@ export function App() {
               <Route path="/lessons/:id">{(p) => <LessonGame key={p.id} id={p.id} />}</Route>
               <Route path="/openings/:id">{(p) => <Opening key={p.id} id={p.id} />}</Route>
               <Route path="/puzzles"><Puzzles /></Route>
+              <Route path="/puzzles/ahead"><Ahead /></Route>
               <Route path="/puzzles/mine"><Mistakes /></Route>
               <Route path="/library"><Library /></Route>
               <Route path="/library/:id">{(p) => <ClassicGame key={p.id} id={p.id} />}</Route>

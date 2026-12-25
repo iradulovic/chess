@@ -11,6 +11,8 @@ type Props = {
   /** Which side the person may move right now. */
   turn?: Color | 'both' | null
   onMove?: (uci: string) => void
+  /** Reports squares instead of moving pieces, for questions about a position that is not on the board. */
+  onTap?: (square: string) => void
   last?: string
   arrows?: Arrow[]
   marks?: Record<string, 'good' | 'bad' | 'hint'>
@@ -47,7 +49,7 @@ function track(old: Piece[], fen: string): Piece[] {
   return kept.sort((a, b) => a.key - b.key)
 }
 
-export function Board({ fen, flip = false, turn = null, onMove, last, arrows = [], marks = {}, label = 'Chessboard', small = false }: Props) {
+export function Board({ fen, flip = false, turn = null, onMove, onTap, last, arrows = [], marks = {}, label = 'Chessboard', small = false }: Props) {
   const set = usePieces()
   const ref = useRef<HTMLDivElement>(null)
   const pieces = useRef<Piece[]>([])
@@ -122,10 +124,12 @@ export function Board({ fen, flip = false, turn = null, onMove, last, arrows = [
       setCursor((FILES[f]! + r) as Square)
     } else if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault()
-      if (picked && targets.has(cursor)) attempt(picked, cursor)
+      if (onTap) onTap(cursor)
+      else if (picked && targets.has(cursor)) attempt(picked, cursor)
       else pick(mine(cursor) && picked !== cursor ? cursor : null)
     } else if (e.key === 'Escape') { pick(null); setPromo(null) }
   }
+  const active = Boolean(turn || onTap)
   const place = (sq: string): CSSProperties => { const p = at(sq); return { transform: `translate(${p.x * 100}%, ${p.y * 100}%)` } }
   const checked = chess.inCheck() ? chess.findPiece({ type: 'k', color: chess.turn() })[0] : undefined
   const describe = (sq: Square) => { const p = chess.get(sq); return `${sq}, ${p ? `${p.color === 'w' ? 'white' : 'black'} ${NAMES[p.type.toUpperCase()]}` : 'empty'}` }
@@ -133,8 +137,9 @@ export function Board({ fen, flip = false, turn = null, onMove, last, arrows = [
 
   return (
     <div className={`board ${small ? 'board-small' : ''} ${turn ? 'board-live' : ''}`} ref={ref} data-fen={fen}
-      role={turn ? 'application' : 'img'} aria-label={turn ? `${label}. Use arrow keys to move and Enter to pick.` : label} tabIndex={turn ? 0 : undefined}
-      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} onKeyDown={turn ? key : undefined}>
+      role={active ? 'application' : 'img'} aria-label={active ? `${label}. Use arrow keys to move and Enter to pick.` : label} tabIndex={active ? 0 : undefined}
+      onClick={onTap && ((e) => { const sq = squareAt(e); if (sq) { setKeys(false); onTap(sq) } })}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => setDrag(null)} onKeyDown={active ? key : undefined}>
       <div className="squares" aria-hidden="true" />
       {last && [last.slice(0, 2), last.slice(2, 4)].map((s) => <i key={`l${s}`} className="sq sq-last" style={place(s)} />)}
       {Object.entries(marks).map(([s, t]) => <i key={`m${s}`} className={`sq sq-${t}`} style={place(s)} />)}
@@ -142,7 +147,7 @@ export function Board({ fen, flip = false, turn = null, onMove, last, arrows = [
       {picked && <i className="sq sq-picked" style={place(picked)} />}
       {over && targets.has(over) && <i className="sq sq-over" style={place(over)} />}
       {[...targets].map(([s, hit]) => <i key={`t${s}`} className={`sq ${hit ? 'sq-hit' : 'sq-dot'}`} data-target={s} style={place(s)} />)}
-      {keys && turn && <i className="sq sq-cursor" style={place(cursor)} />}
+      {keys && active && <i className="sq sq-cursor" style={place(cursor)} />}
       {!small && <Coords flip={flip} />}
       {list.map((p) => {
         const held = drag?.moved && drag.square === p.square
@@ -181,7 +186,7 @@ export function Board({ fen, flip = false, turn = null, onMove, last, arrows = [
           <button className="promo-cancel" onClick={() => setPromo(null)}>Cancel</button>
         </div>
       )}
-      {turn && <span className="sr" aria-live="polite">{keys ? `${describe(cursor)}${picked ? `, moving from ${picked}` : ''}` : ''}</span>}
+      {active && <span className="sr" aria-live="polite">{keys ? `${describe(cursor)}${picked ? `, moving from ${picked}` : ''}` : ''}</span>}
     </div>
   )
 }

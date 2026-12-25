@@ -88,7 +88,7 @@ test('find a famous game, watch it, and guess its moves', async ({ page }) => {
   expect(problems).toEqual([])
 })
 
-const PAGES = ['/', '/play', '/learn', '/puzzles', '/library', '/progress', '/settings', '/about', '/lessons', '/lessons/25', '/online', '/account', '/account?known=1', '/learn/match', '/openings/ruy', '/basics', '/basics/start', '/basics/rook', '/puzzles/mine']
+const PAGES = ['/', '/play', '/learn', '/puzzles', '/library', '/progress', '/settings', '/about', '/lessons', '/lessons/25', '/online', '/account', '/account?known=1', '/learn/match', '/openings/ruy', '/basics', '/basics/start', '/basics/rook', '/puzzles/mine', '/puzzles/ahead']
 for (const [name, width, height] of [['desktop', 1366, 860], ['tablet', 820, 1100], ['phone', 360, 740]] as const) {
   test(`nothing overflows on ${name}`, async ({ page }) => {
     const problems = watch(page)

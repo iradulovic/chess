@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loading, Notice } from '../board/parts'
+import { Link } from 'wouter'
 import { api, today, useMe } from '../lib/api'
 import { useTitle } from '../lib/hooks'
 import { mentorById } from '../lib/mentors'
@@ -85,6 +86,7 @@ export function Puzzles() {
             <label key={v}><input type="radio" name="theme" checked={theme === v} onChange={() => setTheme(v)} /><span>{l}</span></label>
           ))}</div>
         </fieldset>
+        <div className="group"><h2>See ahead</h2><p>Follow a few moves in your head, then find the next one.</p><Link className="btn" href="/puzzles/ahead">Train seeing ahead</Link></div>
         <MistakesLink always />
       </section>
     </div>
