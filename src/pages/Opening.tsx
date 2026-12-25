@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'wouter'
 import { Board } from '../board/Board'
-import { MoveList } from '../board/parts'
+import { Face, MoveList, ReadButton } from '../board/parts'
 import { api, today } from '../lib/api'
 import { COACH, PRAISE, videoFor } from '../lib/coach'
 import { steps } from '../lib/chess'
@@ -11,7 +11,6 @@ import { surname } from '../lib/library'
 import { lineById } from '../lib/lines'
 import { MENTORS } from '../lib/mentors'
 import { play, soundFor } from '../lib/sound'
-import { usePieces } from '../board/pieces'
 import { useVoice } from '../lib/voice'
 
 /** The idea first, then a guided run where the coach explains and asks, then the same line from memory. */
@@ -62,7 +61,7 @@ export function Opening({ id }: { id: string }) {
   }
   const hint = mine && ((mode === 'guided' && !asked) || show)
   const by = MENTORS.filter((m) => m.lines.includes(line.id)).map((m) => m.name)
-  const read = voice.can && <button className="btn" aria-pressed={voice.on} onClick={voice.toggle}>{voice.on ? 'Stop reading' : 'Read aloud'}</button>
+  const read = <ReadButton voice={voice} />
   const video = videoFor(line.id)
   const seen = great.value && great.value.length > 0 && <div className="group"><h2>See it in a great game</h2><ul className="rows">{great.value.slice(0, 3).map(({ game: g }) => (
           <li key={g.id}><Link href={`/lessons/${g.id}`}><span>{g.title || `${surname(g.white)} against ${surname(g.black)}`}</span><span className="muted">{g.year}</span></Link></li>))}</ul></div>
@@ -118,10 +117,4 @@ export function Opening({ id }: { id: string }) {
       </section>
     </div>
   )
-}
-
-/** The coach: a knight, because it sees around corners. */
-function Face() {
-  const set = usePieces()
-  return <span className="face" aria-hidden="true"><img src={`/pieces/${set}/wN.svg`} alt="" /></span>
 }

@@ -3,6 +3,8 @@ import type { Color } from '../../shared/types'
 import type { Step } from '../lib/chess'
 import { material } from '../lib/chess'
 import type { Grade } from '../lib/review'
+import type { useVoice } from '../lib/voice'
+import { usePieces } from './pieces'
 
 export function MoveList({ list, at, go, grades }: { list: Step[]; at: number; go: (ply: number) => void; grades?: (Grade | null)[] }) {
   const box = useRef<HTMLDivElement>(null)
@@ -65,3 +67,10 @@ export const Notice = ({ children, retry }: { children: ReactNode; retry?: () =>
   <div className="notice" role="alert"><p>{children}</p>{retry && <button className="btn" onClick={retry}>Try again</button>}</div>
 )
 export const Loading = ({ what = 'Loading' }: { what?: string }) => <p className="loading" role="status">{what}…</p>
+/** The coach: a knight, because it sees around corners. */
+export function Face() {
+  const set = usePieces()
+  return <span className="face" aria-hidden="true"><img src={`/pieces/${set}/wN.svg`} alt="" /></span>
+}
+export const ReadButton = ({ voice }: { voice: ReturnType<typeof useVoice> }) =>
+  voice.can ? <button className="btn" aria-pressed={voice.on} onClick={voice.toggle}>{voice.on ? 'Stop reading' : 'Read aloud'}</button> : null

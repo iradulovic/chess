@@ -5,6 +5,7 @@ A small chess site for coming back to the game: play, learn from the greats, and
 - **Play the computer** at eight levels, plain or leaning toward the style of a great player. Stockfish runs in your browser.
 - **Play a friend** by sending a link, live with clocks or slowly over days.
 - **Review** every game: the moments that mattered, why, and a chance to try again from there.
+- **The basics**: twelve short lessons on the board, from what the pieces are worth to checkmating with one rook, played out against the engine.
 - **Learn** 21 openings from a coach who tells you the idea, what you get and what it costs, asks before showing, and can read aloud. They come back just before you forget them.
 - **Lessons from 108 great games**: a reason for every move, and your turn at the big moments. Each opening links to games that used it, and back.
 - **Whose chess is yours like?** After three games the site compares your habits with ten great players and suggests one to learn from.

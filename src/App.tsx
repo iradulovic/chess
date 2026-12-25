@@ -5,6 +5,7 @@ import { Loading, Notice } from './board/parts'
 import { loadMe, MeContext } from './lib/api'
 import { LobbyProvider } from './lib/lobby'
 import { Account } from './pages/Account'
+import { BasicLesson, Basics } from './pages/Basics'
 import { BotGame } from './pages/BotGame'
 import { FriendGame } from './pages/FriendGame'
 import { Home } from './pages/Home'
@@ -24,7 +25,7 @@ const I = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true">
 const NAV: [string, string, ReactNode, RegExp][] = [
   ['/', 'Today', <I d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" />, /^\/$/],
   ['/play', 'Play', <I d="M12 3a3 3 0 0 1 2 5.2c.3 3 1.2 5 3 6.8H7c1.8-1.8 2.7-3.8 3-6.8A3 3 0 0 1 12 3zM6 18h12v3H6z" />, /^\/(play|g|review|online)/],
-  ['/learn', 'Learn', <I d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z" />, /^\/(learn|lessons|openings)/],
+  ['/learn', 'Learn', <I d="M4 5h6a2 2 0 0 1 2 2v13a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v13a2 2 0 0 1 2-2h6z" />, /^\/(learn|basics|lessons|openings)/],
   ['/puzzles', 'Puzzles', <I d="M4 8h4.5a2.2 2.2 0 1 1 4 0H17v4.3a2.2 2.2 0 1 1 0 4V21H4z" />, /^\/puzzles/],
   ['/library', 'Library', <I d="M5 4h3v16H5zM10.5 4h3v16h-3zM16 5l2.9-.8 3.5 15-2.9.8z" />, /^\/library/],
   ['/progress', 'Progress', <I d="M4 19V5M4 19h16M7 15l4-5 3 3 5-7" />, /^\/progress/],
@@ -68,6 +69,8 @@ export function App() {
               <Route path="/learn"><Learn /></Route>
               <Route path="/learn/style"><StylePicker /></Route>
               <Route path="/learn/match"><StyleMatch /></Route>
+              <Route path="/basics"><Basics /></Route>
+              <Route path="/basics/:id">{(p) => <BasicLesson key={p.id} id={p.id} />}</Route>
               <Route path="/lessons"><Lessons /></Route>
               <Route path="/lessons/:id">{(p) => <LessonGame key={p.id} id={p.id} />}</Route>
               <Route path="/openings/:id">{(p) => <Opening key={p.id} id={p.id} />}</Route>

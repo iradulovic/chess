@@ -6,10 +6,12 @@ import { api, useMe } from '../lib/api'
 import { replay } from '../lib/chess'
 import { useAsync, useTitle } from '../lib/hooks'
 import { library, surname } from '../lib/library'
+import { BASICS, basicsDone } from '../lib/basics'
 import { COACH } from '../lib/coach'
 import { LINES, type Line } from '../lib/lines'
 import { doneLessons, lessons, nextUp } from '../lib/lessons'
 import { mentorById, MENTORS } from '../lib/mentors'
+import { StartHere } from './Basics'
 import { LessonList } from './Lessons'
 import { StyleTeaser } from './Style'
 
@@ -48,6 +50,7 @@ export function Learn() {
   return (
     <div className="page">
       <h1>Learn</h1>
+      {cards.value && <StartHere cards={cards.value} />}
       {mentor ? (
         <section className="mentor-now">
           <div><h2>{mentor.name}</h2><p className="muted">{mentor.years} · {mentor.style}</p><p>{mentor.intro}</p><Link href="/learn/style">Learn from someone else</Link></div>
@@ -56,12 +59,13 @@ export function Learn() {
         </section>
       ) : (
         <section className="mentor-now"><div><h2>Whose chess do you like?</h2><p>Pick one of ten great players. Your openings, puzzles, model games and practice partner will follow their style.</p></div>
-          <div className="actions"><Link className="btn btn-main" href="/learn/style">Choose a player</Link><Link className="btn" href="/learn/match">Find out whose chess mine is like</Link></div></section>
+          <div className="actions"><Link className="btn" href="/learn/style">Choose a player</Link><Link className="btn" href="/learn/match">Find out whose chess mine is like</Link></div></section>
       )}
       {cards.error && <Notice retry={cards.reload}>{cards.error}</Notice>}
       <section className="group"><h2>Lessons from great games</h2><p className="muted">A reason for every move, and your turn at the big moments.</p>
         {taught.error ? <Notice retry={taught.reload}>{taught.error}</Notice> : !taught.value ? <Loading /> : <LessonList cards={nextLessons} done={taught.value.done} />}
         <Link href="/lessons">All lessons</Link></section>
+      {cards.value && basicsDone(cards.value).size === BASICS.length && <p>You finished the basics course. <Link href="/basics">Go through it again</Link></p>}
       {mentor && <StyleTeaser />}
       {group('Ready to repeat', 'You learned these before. A quick run keeps them.', due)}
       {mentor && group(`Openings ${mentor.name} played`, 'Real choices from their games. Learn one as White and one or two as Black.', own)}
