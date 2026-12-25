@@ -6,6 +6,7 @@ import { api, useMe } from '../lib/api'
 import { replay } from '../lib/chess'
 import { useAsync, useTitle } from '../lib/hooks'
 import { library, surname } from '../lib/library'
+import { COACH } from '../lib/coach'
 import { LINES, type Line } from '../lib/lines'
 import { doneLessons, lessons, nextUp } from '../lib/lessons'
 import { mentorById, MENTORS } from '../lib/mentors'
@@ -39,8 +40,8 @@ export function Learn() {
     <section className="group"><h2>{title}</h2><p className="muted">{about}</p>
       <ul className="lines">{lines.map((l) => {
         const s = status(card(l))
-        return <li key={l.id}><Link href={`/openings/${l.id}`}><Board small fen={fenAfter(l)} flip={l.side === 'black'} label="" />
-          <span><strong>{l.name}</strong><span className="muted">{l.side === 'white' ? 'As White' : `As Black against 1.${l.vs}`}</span><span className={s.due ? 'tag tag-on' : 'muted'}>{s.text}</span></span></Link></li>
+        return <li key={l.id}><Link href={`/openings/${l.id}${s.due ? '?test=1' : ''}`}><Board small fen={fenAfter(l)} flip={l.side === 'black'} label="" />
+          <span><strong>{l.name}</strong><span className="muted">{l.side === 'white' ? 'As White' : `As Black against 1.${l.vs}`}</span><span className={s.due ? 'tag tag-on' : 'muted'}>{card(l) ? s.text : COACH[l.id]!.suits}</span></span></Link></li>
       })}</ul>
     </section>
   )

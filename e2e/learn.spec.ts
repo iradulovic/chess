@@ -15,6 +15,7 @@ test('choose a style, learn an opening with arrows, then play it from memory', a
   await page.screenshot({ path: 'test-results/shots/learn.png', fullPage: true })
   const line = LINES.find((l) => l.id === 'caro')!
   await page.getByRole('link', { name: /Caro-Kann/ }).click()
+  await page.getByRole('button', { name: 'Show me the moves' }).click()
   const list = steps(line.moves.split(' '))
   for (const mode of ['guided', 'memory']) {
     for (let i = 1; i < list.length; i += 2) {

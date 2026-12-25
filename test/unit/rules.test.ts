@@ -5,7 +5,9 @@ import { LEVELS } from '../../shared/levels'
 import { rate, rest, START } from '../../shared/glicko'
 import { parseInfo, pickMove, styleBonus, type Line } from '../../src/lib/bot'
 import { ending, openingOf, replay, steps } from '../../src/lib/chess'
+import { COACH } from '../../src/lib/coach'
 import { LINES } from '../../src/lib/lines'
+import { spoken } from '../../src/lib/voice'
 import { MENTORS } from '../../src/lib/mentors'
 import { explain, gradeOf, overall, reviewGame } from '../../src/lib/review'
 import { THEMES } from '../../src/lib/puzzles'
@@ -39,6 +41,28 @@ describe('openings and styles', () => {
     moves.forEach((m) => c.move(m))
     expect(c.history()).toEqual(moves)
     expect(moves.filter((_m, i) => (i % 2 === 0) === (l.side === 'white'))).toHaveLength(l.why.length)
+  })
+  it('has a coach who explains every opening and never gives the answer away in a question', () => {
+    expect(Object.keys(COACH).sort()).toEqual(LINES.map((l) => l.id).sort())
+    for (const l of LINES) {
+      const c = COACH[l.id]!
+      const own = l.moves.split(' ').filter((_m, i) => (i % 2 === 0) === (l.side === 'white'))
+      expect(c.say, l.id).toHaveLength(own.length)
+      expect(Object.keys(c.ask).length, l.id).toBeGreaterThan(0)
+      for (const [k, q] of Object.entries(c.ask)) { expect(own[+k], l.id).toBeTruthy(); expect(q, l.id).toMatch(/\?/); expect(q.split(/[^A-Za-z0-9-]+/), l.id).not.toContain(own[+k]) }
+    }
+  })
+  it('shows a mistake in the Dragon that really loses', () => {
+    const c = new Chess()
+    for (const m of 'e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 Nc3 Bg7 Be3 Nf6 Bc4 O-O Bb3 Na5 e5 Ne8 Bxf7+ Rxf7 Ne6'.split(' ')) c.move(m)
+    expect(json('games/2.json')[COACH.dragon!.see! % 200]).toMatch(/^e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 g6 .*Bb3 Na5 e5 Ne8 Bxf7\+/)
+    // The knight attacks the queen, and taking it loses her on d8.
+    expect(c.move('dxe6').captured).toBe('n')
+    expect(c.move('Qxd8').captured).toBe('q')
+  })
+  it('reads moves the way people say them', () => {
+    expect(spoken('Black answers ...Qd4, and after Bxf7+ you play 1.e4 or O-O. Then ...cxd4 and ...b5.')).toBe('Black answers queen d4, and after bishop takes f7 check you play e4 or castles. Then c takes d4 and b5.')
+    expect(spoken('Qh5 comes. A quiet move! Ng5?')).toBe('queen h5 comes. A quiet move! knight g5?')
   })
   it('gives every style real openings for both colours and known puzzle themes', () => {
     for (const m of MENTORS) {
