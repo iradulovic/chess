@@ -122,6 +122,21 @@ describe('practice', () => {
     expect((await p.call('/api/cards', 'POST', { line: 'italian', clean: true })).json).toEqual(c.json)
     expect((await p.call('/api/cards', 'POST', { line: 'italian', clean: false })).json.step).toBe(0)
   })
+  it('hands back your own mistakes, even next to an unreadable review', async () => {
+    const [p, q] = [await Player.join('Mi'), await Player.join('No')]
+    const [g, h] = [botGame(), botGame()]
+    for (const x of [g, h]) await p.call('/api/games/bot', 'POST', x)
+    const moments = [{ ply: 3, grade: 'blunder', drop: 40, best: 'g1f3', line: ['g1f3'], why: 'x' }]
+    await p.call(`/api/games/${g.id}/review`, 'PUT', { accuracy: 80, blunders: 1, mistakes: 0, data: { moments, evals: [0, 20, 30] } })
+    expect((await p.call('/api/import/reviews', 'POST', [{ game_id: h.id, at: Date.now(), accuracy: 1, blunders: 0, mistakes: 0, data: '{broken' }])).status).toBe(200)
+    const line = `own-${g.id.replaceAll('-', '')}-3`
+    expect((await p.call('/api/cards', 'POST', { line, clean: true })).json.step).toBe(1)
+    const out = (await p.call('/api/slips')).json
+    expect(JSON.parse(out.games.find((x: { id: string }) => x.id === g.id).moments)).toEqual(moments)
+    expect(out.games.find((x: { id: string }) => x.id === h.id)).toMatchObject({ moments: null, evals: null })
+    expect(out.cards.map((x: { line_id: string }) => x.line_id)).toEqual([line])
+    expect((await q.call('/api/slips')).json).toEqual({ games: [], cards: [] })
+  })
   it('moves progress to another account without touching friend ratings', async () => {
     const [p, q] = [await Player.join('Gu'), await Player.join('Ha')]
     const g = botGame()

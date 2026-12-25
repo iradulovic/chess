@@ -9,6 +9,7 @@ import { mentorById } from '../lib/mentors'
 import { daily, THEMES } from '../lib/puzzles'
 import { StyleTeaser } from './Style'
 import { PuzzleBoard } from './PuzzleBoard'
+import { MistakesLink } from './Mistakes'
 import { OnlineLink } from './Online'
 import { savedBotGame } from './BotGame'
 
@@ -72,6 +73,7 @@ export function Home() {
           })}
         </dl>}
         <OnlineLink />
+        <MistakesLink />
 
         {waiting.length > 0 && (
           <div className="group">

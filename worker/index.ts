@@ -279,6 +279,20 @@ app.post('/api/cards', async (c) => {
   ])
   return c.json({ step, due_at: due })
 })
+/** Your last games with what their reviews found, to practise the positions that went wrong. */
+app.get('/api/slips', async (c) => {
+  const user = need(c.get('user'))
+  const [games, cards] = await c.env.DB.batch([
+    // Imported reviews are stored as they came, so they may not be readable.
+    c.env.DB.prepare(`SELECT g.id, CASE WHEN g.white_id = ?1 THEN 'white' ELSE 'black' END AS color, CASE WHEN g.white_id = ?1 THEN g.black_name ELSE g.white_name END AS opponent,
+        g.moves, g.updated_at AS at, r.at AS reviewed_at,
+        CASE WHEN json_valid(r.data) THEN json_extract(r.data, '$.moments') END AS moments, CASE WHEN json_valid(r.data) THEN json_extract(r.data, '$.evals') END AS evals
+      FROM games g LEFT JOIN reviews r ON r.game_id = g.id AND r.user_id = ?1
+      WHERE (g.white_id = ?1 OR g.black_id = ?1) AND g.status = 'done' ORDER BY g.updated_at DESC LIMIT 100`).bind(user.id),
+    c.env.DB.prepare(`SELECT line_id, step, due_at FROM cards WHERE user_id = ? AND line_id LIKE 'own-%'`).bind(user.id),
+  ])
+  return c.json({ games: games!.results, cards: cards!.results })
+})
 app.get('/api/progress', async (c) => {
   const user = need(c.get('user'))
   const db = c.env.DB

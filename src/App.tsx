@@ -16,6 +16,7 @@ import { Challenges, Online } from './pages/Online'
 import { Opening } from './pages/Opening'
 import { Play } from './pages/Play'
 import { Progress } from './pages/Progress'
+import { Mistakes } from './pages/Mistakes'
 import { Puzzles } from './pages/Puzzles'
 import { Review } from './pages/Review'
 import { About, Settings } from './pages/Settings'
@@ -75,6 +76,7 @@ export function App() {
               <Route path="/lessons/:id">{(p) => <LessonGame key={p.id} id={p.id} />}</Route>
               <Route path="/openings/:id">{(p) => <Opening key={p.id} id={p.id} />}</Route>
               <Route path="/puzzles"><Puzzles /></Route>
+              <Route path="/puzzles/mine"><Mistakes /></Route>
               <Route path="/library"><Library /></Route>
               <Route path="/library/:id">{(p) => <ClassicGame key={p.id} id={p.id} />}</Route>
               <Route path="/progress"><Progress /></Route>

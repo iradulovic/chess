@@ -11,6 +11,7 @@ A small chess site for coming back to the game: play, learn from the greats, and
 - **Whose chess is yours like?** After three games the site compares your habits with ten great players and suggests one to learn from.
 - **Pick a player to learn from**, from Morphy to Carlsen. Openings, puzzles, model games and practice games follow their style.
 - **Puzzles** at your level, about 6,700 of them.
+- **Your own mistakes**: positions you got wrong come back as practice until you have solved each one four times.
 - **Library** of more than 1,500 great games from 1851 to 2026. Watch them, or guess the winner's moves.
 - **Progress**: ratings, results by colour and opening, blunders per game, days played.
 - Six colour schemes and five piece sets.

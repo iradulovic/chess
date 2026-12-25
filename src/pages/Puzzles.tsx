@@ -4,6 +4,7 @@ import { api, today, useMe } from '../lib/api'
 import { useTitle } from '../lib/hooks'
 import { mentorById } from '../lib/mentors'
 import { nextPuzzle, THEMES, type Puzzle } from '../lib/puzzles'
+import { MistakesLink } from './Mistakes'
 import { PuzzleBoard } from './PuzzleBoard'
 
 const GROUPS: [string, string][] = [['all', 'Mixed'], ['mateIn1', 'Mate in one'], ['mateIn2', 'Mate in two'], ['fork', 'Forks'], ['pin', 'Pins'], ['hangingPiece', 'Hanging pieces'], ['endgame', 'Endgames'], ['defensiveMove', 'Defence']]
@@ -84,6 +85,7 @@ export function Puzzles() {
             <label key={v}><input type="radio" name="theme" checked={theme === v} onChange={() => setTheme(v)} /><span>{l}</span></label>
           ))}</div>
         </fieldset>
+        <MistakesLink always />
       </section>
     </div>
   )

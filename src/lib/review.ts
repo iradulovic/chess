@@ -45,6 +45,17 @@ export function explain(before: Step, after: Step, best: Line, reply: Line | nul
   return 'There was a stronger move here.'
 }
 
+/** Is a new try at a position about as good as the best move? Fails if the engine does, so nobody is marked wrong by accident. */
+export async function judgeTry(before: Step, uci: string, best: Line, analyse: Analyse): Promise<{ good: boolean; why: string }> {
+  const c = new Chess(before.fen)
+  const { san } = c.move(parts(uci))
+  if (uci === best.uci || c.isCheckmate()) return { good: true, why: '' }
+  if (c.isGameOver()) return winChance(best.cp) - 50 < 7 ? { good: true, why: '' } : { good: false, why: 'That ends the game in a draw, and you had more.' }
+  const reply = (await analyse(c.fen(), { depth: 13, movetime: 500 }))[0]!
+  if (winChance(best.cp) - winChance(-reply.cp) < 7) return { good: true, why: '' }
+  return { good: false, why: explain(before, { fen: c.fen(), san, uci }, best, reply) }
+}
+
 export async function reviewGame(list: Step[], color: Color, analyse: Analyse, onProgress: (done: number) => void, stopped: () => boolean): Promise<Review | null> {
   const lines: (Line | null)[] = []
   for (const [i, s] of list.entries()) {

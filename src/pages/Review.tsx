@@ -8,7 +8,8 @@ import { api, useMe } from '../lib/api'
 import { openingOf, outcome, parts, pgn, shortOpening, steps } from '../lib/chess'
 import { engine } from '../lib/engine'
 import { useAsync, useTitle } from '../lib/hooks'
-import { reviewGame, winChance, type Moment, type Review as Rev } from '../lib/review'
+import { judgeTry, reviewGame, winChance, type Moment, type Review as Rev } from '../lib/review'
+import { SLIP_DROP } from '../lib/slips'
 import { play, soundFor } from '../lib/sound'
 import { myColor } from './Home'
 
@@ -63,14 +64,9 @@ export function Review({ id }: { id: string }) {
     const c = new Chess(r.fen)
     play(soundFor(c.move(parts(uci)).san))
     setRetry({ ...r, state: 'checking', uci })
-    let good = uci === r.m.best || c.isCheckmate()
-    if (!good && !c.isGameOver()) {
-      try {
-        const reply = (await engine.analyse(c.fen(), { depth: 13, movetime: 500 }))[0]!
-        const best = review!.evals[r.m.ply - 1]! * (color === 'white' ? 1 : -1)
-        good = winChance(best) - winChance(-reply.cp) < 7
-      } catch { /* judged against the best move only */ }
-    }
+    const best = { uci: r.m.best, cp: review!.evals[r.m.ply - 1]! * (color === 'white' ? 1 : -1), mate: null, pv: r.m.line }
+    // Without the engine, only the best move counts.
+    const good = await judgeTry(list[r.m.ply - 1]!, uci, best, engine.analyse).then((v) => v.good, () => false)
     play(good ? 'good' : 'bad')
     setRetry({ ...r, state: good ? 'yes' : 'no', uci })
   }
@@ -138,6 +134,7 @@ export function Review({ id }: { id: string }) {
                 </li>
               ))}
             </ol>
+            {review.moments.some((m) => m.drop >= SLIP_DROP) && <p className="muted">The big ones come back tomorrow for another try, in <Link href="/puzzles/mine">your own mistakes</Link>.</p>}
           </div>
         </>}
         <MoveList list={list} at={at} go={go} grades={review?.grades} />
