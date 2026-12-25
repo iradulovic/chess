@@ -8,6 +8,7 @@ import { api, data, today, useMe } from '../lib/api'
 import { pickMove, type Book } from '../lib/bot'
 import { ending, openingOf, other, outcome, parts, replay, shortOpening, sideOf, steps } from '../lib/chess'
 import { engine } from '../lib/engine'
+import { findHint, type Hint } from '../lib/hint'
 import { useNow, useTitle } from '../lib/hooks'
 import { usePlaying } from '../lib/lobby'
 import { MENTORS, mentorById } from '../lib/mentors'
@@ -34,7 +35,9 @@ export function BotGame() {
   const [saved, setSaved] = useState<Saving | null>(null)
   const [error, setError] = useState('')
   const [engineError, setEngineError] = useState('')
-  const [hint, setHint] = useState<string | null>(null)
+  const [hint, setHint] = useState<Hint | null>(null)
+  /** The position a hint is being worked out for. */
+  const [hinting, setHinting] = useState('')
   const [opening, setOpening] = useState('')
   const [asking, setAsking] = useState(false)
   const sending = useRef(false)
@@ -118,8 +121,13 @@ export function BotGame() {
     setView(null)
   }
   const showHint = async () => {
-    try { setHint((await engine.analyse(chess.fen(), { depth: 12, movetime: 500 }))[0]!.uci) } catch (e) { setEngineError((e as Error).message) }
+    setHinting(chess.fen())
+    try { setHint(await findHint(list, engine.analyse)) } catch (e) { setEngineError((e as Error).message) }
+    setHinting('')
   }
+  // The board may have moved on while the engine was thinking. A hint only counts for its own position.
+  const shownHint = hint?.fen === chess.fen() && live && yours ? hint : null
+  const waitingForHint = hinting === chess.fen()
   const bot = <PlayerBar name={level.name} sub={mentor ? `after ${mentor.name}` : String(level.rating)} color={other(game.color)} fen={step.fen} active={!over && !yours} />
   const you = <PlayerBar name={me.user!.name} sub={me.ratings.bot && !saved ? String(Math.round(me.ratings.bot.rating)) : undefined} color={game.color} fen={step.fen} active={yours} clock={timed ? left : null} diff={saved?.diff} />
   return (
@@ -127,7 +135,7 @@ export function BotGame() {
       <section className="table-board">
         {bot}
         <Board fen={step.fen} flip={game.color === 'black'} turn={yours && live ? game.color : null} onMove={push} last={step.uci}
-          arrows={hint && live ? [{ from: hint.slice(0, 2), to: hint.slice(2, 4) }] : []} />
+          arrows={shownHint ? [{ from: shownHint.uci.slice(0, 2), to: shownHint.uci.slice(2, 4) }] : []} />
         {you}
       </section>
       <section className="table-side">
@@ -143,14 +151,14 @@ export function BotGame() {
             </div>
             {saved && !me.user!.mentor && <StyleTeaser />}
           </div>
-        ) : <div role="status"><h1 className="status">{yours ? (chess.inCheck() ? 'You are in check' : 'Your move') : 'Thinking…'}</h1></div>}
+        ) : <div role="status"><h1 className="status">{yours ? (chess.inCheck() ? 'You are in check' : 'Your move') : 'Thinking…'}</h1>{(shownHint || waitingForHint) && <p>{shownHint?.text ?? 'Looking for a good move…'}</p>}</div>}
         {engineError && <Notice retry={() => setGame({ ...game, moves: [...game.moves] })}>{engineError}</Notice>}
         <p className="muted opening">{shortOpening(opening) || 'Starting position'}</p>
         <MoveList list={list} at={at} go={(p) => setView(p === list.length - 1 ? null : p)} />
         <StepButtons at={at} max={list.length - 1} go={(p) => setView(p === list.length - 1 ? null : p)} />
         {!over && (
           <div className="actions">
-            {game.casual && <button className="btn" disabled={!yours} onClick={showHint}>Hint</button>}
+            {game.casual && <button className="btn" disabled={!yours || waitingForHint} onClick={showHint}>Hint</button>}
             {game.casual && <button className="btn" disabled={!yours || game.moves.length < 2} onClick={takeBack}>Take back</button>}
             {asking
               ? <><button className="btn btn-bad" onClick={() => { setAsking(false); if (game.moves.length < 2) { store(null); nav('/play') } else update({ ...game, ended: 'resign' }) }}>{game.moves.length < 2 ? 'Yes, leave' : 'Yes, resign'}</button><button className="btn" onClick={() => setAsking(false)}>Keep playing</button></>
